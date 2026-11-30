@@ -65,7 +65,6 @@ function otpExpiry() {
 async function sendOtpEmail(to, purpose, otp, verifyUrl) {
     await (0, emailService_1.sendEmail)({
         to,
-        cc: 'miniguru.in@gmail.com',
         subject: `MiniGuru: your verification code`,
         html: `
       <p>Your MiniGuru verification code is:</p>

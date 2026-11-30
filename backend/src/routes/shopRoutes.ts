@@ -37,6 +37,16 @@ async function recordListShare(source: string, senderName: string, rows: { asin:
 
 // Optional extra recipients (other parent, school approver). The first address is
 // always the main "To"; these go in CC. Max 3, valid format only, no repeats.
+// Hidden copy of every order list to the MiniGuru admin inbox (ADMIN_EMAIL) so possible sales can be tracked.
+// Nobody sees this address in the email. Skipped when the admin is already the main recipient or a visible CC.
+function adminBcc(to: string, cc: string[] = []): string[] {
+  const a = String(process.env.ADMIN_EMAIL || '').trim();
+  if (!a) return [];
+  const k = a.toLowerCase();
+  if (k === String(to || '').trim().toLowerCase() || cc.some((c) => c.toLowerCase() === k)) return [];
+  return [a];
+}
+
 function parseCc(raw: any, main: string): string[] {
   const list: string[] = Array.isArray(raw)
     ? raw.map((x: any) => String(x))
@@ -271,6 +281,7 @@ Sent through MiniGuru &middot; MiniGuru Innovation Pvt Ltd, Ujjain, Madhya Prade
     await sendEmail({
       to: String(parentEmail).trim(),
       ...(ccList.length ? { cc: ccList } : {}),
+      ...(adminBcc(String(parentEmail), ccList).length ? { bcc: adminBcc(String(parentEmail), ccList) } : {}),
       subject: schoolMode
         ? `Purchase request of STEAM items${schoolName ? ' - ' + schoolName : ''}`.slice(0, 150)
         : `Materials list for ${String(childName || 'your child').slice(0, 60)}'s STEAM project`,
@@ -415,6 +426,7 @@ ${kitButton(kitPageUrl(asinList.map(([a, q]) => ({ asin: a, qty: q }))), isSchoo
     await sendEmail({
       to: email,
       ...(ccList.length ? { cc: ccList } : {}),
+      ...(adminBcc(email, ccList).length ? { bcc: adminBcc(email, ccList) } : {}),
       subject: (isSchool
         ? `Purchase request${senderName ? ' from ' + senderName : ''}: ${listTitle}`
         : `Materials list: ${listTitle}`).slice(0, 150),
@@ -442,7 +454,7 @@ ${kitButton(kitPageUrl(asinList.map(([a, q]) => ({ asin: a, qty: q }))), isSchoo
 // ── POST /shop/forward-kit ───────────────────────────────────────────────────
 // The kit page's "Approve and send to purchase" button (Nov 2026). A teacher / approver ticks items and
 // edits quantities on the kit page, then this emails ONLY the ticked items to the purchase department
-// (optional office cc, admin always cc'd). Public, but the kit link must carry MiniGuru's own signature,
+// (optional office cc, admin gets a hidden BCC copy). Public, but the kit link must carry MiniGuru's own signature,
 // and sends are limited per link and per address.
 const kitForwardLog = new Map<string, number[]>();
 router.post('/forward-kit', async (req: Request, res: Response) => {
@@ -472,8 +484,6 @@ router.post('/forward-kit', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Please enter the purchase department email address.' });
     }
     const cc = parseCc(b.ccEmails, to);
-    const adminMail = String(process.env.ADMIN_EMAIL || '').trim();
-    if (adminMail && adminMail.toLowerCase() !== to.toLowerCase() && !cc.some((c) => c.toLowerCase() === adminMail.toLowerCase())) cc.push(adminMail);
     const approver = String(b.approverName || '').replace(/[<>]/g, '').trim().slice(0, 60);
     const note = String(b.note || '').replace(/[<>]/g, '').trim().slice(0, 300);
 
@@ -528,6 +538,7 @@ router.post('/forward-kit', async (req: Request, res: Response) => {
     await sendEmail({
       to,
       ...(cc.length ? { cc } : {}),
+      ...(adminBcc(to, cc).length ? { bcc: adminBcc(to, cc) } : {}),
       subject: ('Approved purchase request' + (approver ? ' from ' + approver : '') + ' - ' + lines.length + ' items').slice(0, 150),
       html,
       fromOverride: OFFICIAL_FROM,

@@ -38,11 +38,13 @@ async function sendEmailRaw({
   subject,
   html,
   cc,
+  bcc,
 }: {
   to: string;
   subject: string;
   html: string;
   cc?: string | string[];
+  bcc?: string | string[];
 }) {
   const fromEmail = process.env.FROM_EMAIL || 'connect@miniguru.in';
 
@@ -64,6 +66,7 @@ async function sendEmailRaw({
       from: `MiniGuru <${fromEmail}>`,
       to: [to],
       ...(cc ? { cc: Array.isArray(cc) ? cc : [cc] } : {}),
+      ...(bcc ? { bcc: Array.isArray(bcc) ? bcc : [bcc] } : {}),
       subject,
       html,
       ...(htmlToText(html) ? { text: htmlToText(html) } : {}),
@@ -79,6 +82,7 @@ async function sendEmailRaw({
   await sgMail.send({
     to,
     ...(cc ? { cc } : {}),
+    ...(bcc ? { bcc } : {}),
     from: {
       email: fromEmail,
       name: 'MiniGuru',

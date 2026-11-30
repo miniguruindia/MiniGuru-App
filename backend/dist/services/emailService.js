@@ -33,7 +33,7 @@ if (!process.env.SENDGRID_API_KEY && !resendClient) {
     console.log('⚠️  emailService.ts: neither RESEND_API_KEY nor SENDGRID_API_KEY is set — sendEmail() will fail until one is configured');
 }
 sgMail.setApiKey(process.env.SENDGRID_API_KEY || '');
-async function sendEmailRaw({ to, subject, html, cc, }) {
+async function sendEmailRaw({ to, subject, html, cc, bcc, }) {
     const fromEmail = process.env.FROM_EMAIL || 'connect@miniguru.in';
     const quota = await checkEmailQuota();
     if (!quota.allowed) {
@@ -50,6 +50,7 @@ async function sendEmailRaw({ to, subject, html, cc, }) {
             from: `MiniGuru <${fromEmail}>`,
             to: [to],
             ...(cc ? { cc: Array.isArray(cc) ? cc : [cc] } : {}),
+            ...(bcc ? { bcc: Array.isArray(bcc) ? bcc : [bcc] } : {}),
             subject,
             html,
             ...(htmlToText(html) ? { text: htmlToText(html) } : {}),
@@ -64,6 +65,7 @@ async function sendEmailRaw({ to, subject, html, cc, }) {
     await sgMail.send({
         to,
         ...(cc ? { cc } : {}),
+        ...(bcc ? { bcc } : {}),
         from: {
             email: fromEmail,
             name: 'MiniGuru',

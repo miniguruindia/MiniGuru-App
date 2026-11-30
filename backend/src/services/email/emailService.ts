@@ -29,12 +29,14 @@ async function sendEmailRaw({
   html,
   fromOverride,
   cc,
+  bcc,
 }: {
   to: string;
   subject: string;
   html: string;
   fromOverride?: { email: string; name: string };
   cc?: string[];
+  bcc?: string[];
 }) {
   const from = fromOverride || DEFAULT_FROM;
 
@@ -56,6 +58,7 @@ async function sendEmailRaw({
       from: `${from.name} <${from.email}>`,
       to: [to],
       ...(cc && cc.length ? { cc } : {}),
+      ...(bcc && bcc.length ? { bcc } : {}),
       subject,
       html,
       ...(htmlToText(html) ? { text: htmlToText(html) } : {}),
@@ -67,7 +70,7 @@ async function sendEmailRaw({
     return;
   }
 
-  await sgMail.send({ to, ...(cc && cc.length ? { cc } : {}), from, subject, html, ...(htmlToText(html) ? { text: htmlToText(html) } : {}) });
+  await sgMail.send({ to, ...(cc && cc.length ? { cc } : {}), ...(bcc && bcc.length ? { bcc } : {}), from, subject, html, ...(htmlToText(html) ? { text: htmlToText(html) } : {}) });
   await recordEmailSent();
 }
 
