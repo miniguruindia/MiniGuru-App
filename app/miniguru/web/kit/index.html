@@ -78,8 +78,8 @@ h1{font-size:22px;margin:8px 0 4px}
   <div class="fwd" id="own" style="border-color:#12B24A">
     <h2>&#9993;&#65039; Send from my own email</h2>
     <p>Got requests from 2 or 3 children? Add their lists here, then send one combined, approved list from <b>your own school email</b> to purchase, with the head copied in. Only ticked items are included.</p>
-    <label for="xlink">Add another child's list (paste the kit link from that email)</label>
-    <input id="xlink" placeholder="https://miniguru.in/kit/?i=...">
+    <label for="xlink">Add children's lists (paste a MiniGuru kit link or an Amazon cart / product link; one or several, one per line)</label>
+    <textarea id="xlink" rows="3" placeholder="https://miniguru.in/kit/?i=...&#10;https://www.amazon.in/gp/aws/cart/add.html?ASIN.1=..."></textarea>
     <button id="xadd" type="button" style="background:#12B24A">Add this list</button>
     <button id="xclear" type="button" style="background:#fff;color:#666;border:1px solid #e5e8f4;display:none">Remove added lists</button>
     <div class="fmsg" id="xmsg"></div>
@@ -133,10 +133,8 @@ h1{font-size:22px;margin:8px 0 4px}
   var items = mergeAll();
 
   var listEl = document.getElementById('list');
-  if (!items.length) {
-    listEl.innerHTML = '<div class="err">This kit link looks incomplete. Please open it again from your email.</div>';
-    return;
-  }
+  // No items in this link: still open the page, so lists can be pasted in below.
+  var emptyHint = '<div class="err">Paste the children\'s kit links or Amazon links in the green box below to build one combined list.</div>';
 
   var KEY = 'mgkit:' + raw;
   var st = { opened: {}, off: {}, qty: {}, t: Date.now() };
@@ -151,7 +149,7 @@ h1{font-size:22px;margin:8px 0 4px}
   function dp(asin) { return 'https://www.amazon.in/dp/' + asin + '?tag=' + TAG; }
 
   function render() {
-    listEl.innerHTML = '';
+    listEl.innerHTML = items.length ? '' : emptyHint;
     items.forEach(function (it) {
       var d = info[it.asin] || {};
       var row = document.createElement('div');
@@ -185,8 +183,8 @@ h1{font-size:22px;margin:8px 0 4px}
       listEl.appendChild(row);
     });
     var done = items.filter(function (i) { return st.opened[i.asin]; }).length;
-    document.getElementById('prog').textContent = 'Opened ' + done + ' of ' + items.length + ' items';
-    document.getElementById('barfill').style.width = Math.round(done * 100 / items.length) + '%';
+    document.getElementById('prog').textContent = items.length ? 'Opened ' + done + ' of ' + items.length + ' items' : '';
+    document.getElementById('barfill').style.width = items.length ? Math.round(done * 100 / items.length) + '%' : '0%';
     renderCart();
   }
 
@@ -337,19 +335,39 @@ h1{font-size:22px;margin:8px 0 4px}
   function xrefresh() {
     document.getElementById('xclear').style.display = extras.length ? 'inline-block' : 'none';
     var m = document.getElementById('xmsg');
-    if (extras.length) { m.className = 'fmsg ok'; m.textContent = 'Combined: this list + ' + extras.length + ' more list' + (extras.length > 1 ? 's' : '') + ' (' + items.length + ' items). The MiniGuru approval form is hidden for combined lists, so send from your own email below.'; }
+    if (extras.length) { m.className = 'fmsg ok'; m.textContent = (parseItems(raw).length ? 'Combined: this list + ' + extras.length + ' more list' : 'Combined from ' + extras.length + ' list') + (extras.length > 1 ? 's' : '') + ' (' + items.length + ' items). The MiniGuru approval form is hidden for combined lists, so send from your own email below.'; }
     var f = document.getElementById('fwd'); if (f && extras.length) f.style.display = 'none';
   }
+  // A pasted link -> "ASIN-qty_ASIN-qty". Works for MiniGuru kit links and for Amazon cart or product links.
+  function rawFromLink(v) {
+    v = String(v || '').trim(); if (!v) return '';
+    var u; try { u = new URL(v); } catch (e) { return /^[A-Za-z0-9_-]+$/.test(v) ? v : ''; }
+    var i = u.searchParams.get('i'); if (i) return i.slice(0, 2000);
+    var out = [], q = u.searchParams;
+    for (var n = 1; n <= 60; n++) { var a = q.get('ASIN.' + n); if (!a) break; out.push(a.toUpperCase() + '-' + (parseInt(q.get('Quantity.' + n), 10) || 1)); }
+    if (out.length) return out.join('_');
+    var m = u.pathname.match(/\/(?:dp|gp\/product|d)\/([A-Za-z0-9]{10})/);
+    return m ? m[1].toUpperCase() + '-1' : '';
+  }
   document.getElementById('xadd').onclick = function () {
-    var m = document.getElementById('xmsg'), v = document.getElementById('xlink').value.trim(), r = '';
-    try { r = new URL(v).searchParams.get('i') || ''; } catch (e) { r = /^[A-Za-z0-9_-]+$/.test(v) ? v : ''; }
-    r = r.slice(0, 2000);
-    if (!parseItems(r).length) { m.className = 'fmsg bad'; m.textContent = 'That does not look like a MiniGuru kit link. Please copy the full link from the email.'; return; }
-    if (r === raw || extras.indexOf(r) !== -1) { m.className = 'fmsg bad'; m.textContent = 'That list is already added.'; return; }
-    if (extras.length >= 9) { m.className = 'fmsg bad'; m.textContent = 'You can combine up to 10 lists.'; return; }
-    extras.push(r); saveExtras(); items = mergeAll();
-    document.getElementById('xlink').value = '';
-    render(); xrefresh(); fetchInfo();
+    var m = document.getElementById('xmsg'), toks = document.getElementById('xlink').value.split(/\s+/).filter(Boolean);
+    var added = 0, bad = 0, dup = 0, shortLink = 0;
+    toks.forEach(function (t) {
+      if (/^https?:\/\/(amzn\.to|a\.co|amzn\.in)\//i.test(t)) { shortLink++; return; }
+      var r = rawFromLink(t).slice(0, 2000);
+      if (!parseItems(r).length) { bad++; return; }
+      if (r === raw || extras.indexOf(r) !== -1) { dup++; return; }
+      if (extras.length >= 9) { bad++; return; }
+      extras.push(r); added++;
+    });
+    if (added) { saveExtras(); items = mergeAll(); document.getElementById('xlink').value = ''; render(); xrefresh(); fetchInfo(); }
+    var note = [];
+    if (added) note.push(added + ' list' + (added > 1 ? 's' : '') + ' added');
+    if (dup) note.push(dup + ' already added');
+    if (shortLink) note.push(shortLink + ' short Amazon link' + (shortLink > 1 ? 's' : '') + ' (amzn.to) cannot be read: open it, then copy the full address from the browser');
+    if (bad) note.push(bad + ' not understood: please copy the full link');
+    if (!added) { m.className = 'fmsg bad'; m.textContent = note.join('. ') || 'Please paste a link first.'; }
+    else if (note.length > 1) { m.textContent += ' (' + note.join('; ') + ')'; }
   };
   document.getElementById('xclear').onclick = function () {
     extras = []; saveExtras(); items = mergeAll(); render();
