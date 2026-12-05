@@ -53,6 +53,14 @@ const login = async (req, res) => {
     }
     catch (error) {
         logger_1.default.error({ email, error: error.message }, 'Login failed');
+        // The child changed their ID earlier and typed the OLD one with the right password: tell them the new ID.
+        try {
+            const old = await prismaClient_1.default.user.findFirst({ where: { previousLoginIds: { has: String(email || '').trim().toLowerCase() } } });
+            if (old && await bcryptjs_1.default.compare(String(password || ''), old.passwordHash)) {
+                return res.status(401).json({ error: 'Invalid credentials', movedTo: old.email });
+            }
+        }
+        catch { /* fall through to the normal answer */ }
         res.status(401).json({ error: 'Invalid credentials' });
     }
 };
@@ -370,7 +378,7 @@ const changeLoginId = async (req, res) => {
         }
         await prismaClient_1.default.user.update({
             where: { id: userId },
-            data: { email: cleanId },
+            data: { email: cleanId, previousLoginIds: { push: user.email.trim().toLowerCase() } },
         });
         logger_1.default.info({ userId, oldId: user.email, newId: cleanId }, '✅ MiniGuru ID changed successfully');
         res.status(200).json({ message: 'MiniGuru ID changed successfully', loginId: cleanId });

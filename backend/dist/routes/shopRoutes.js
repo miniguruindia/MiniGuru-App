@@ -526,7 +526,8 @@ router.post('/forward-kit', async (req, res) => {
         });
         kitForwardLog.set('s:' + sig, [...byLink, now]);
         kitForwardLog.set('ip:' + ip, [...byIp, now]);
-        await recordListShare('kit-forward', approver, lines.map((l) => ({ asin: true, price: Number(info.get(l.asin)?.priceEstimate) > 0 ? Number(info.get(l.asin).priceEstimate) : 0, qty: l.qty })));
+        // Not recorded as a new list: the same list was already counted when it was first emailed, so counting
+        // the approved copy again would add the same money twice to the admin Amazon estimate.
         return res.status(200).json({ success: true, itemCount: lines.length });
     }
     catch (err) {

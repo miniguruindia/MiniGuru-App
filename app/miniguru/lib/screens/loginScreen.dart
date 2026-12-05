@@ -115,13 +115,17 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } else {
         String errorMessage = tr('Login failed');
+        String? movedTo;
         try {
           final errorBody = jsonDecode(response.body);
           errorMessage = errorBody['message'] ?? errorBody['error'] ?? errorMessage;
+          movedTo = errorBody['movedTo']?.toString();
         } catch (e) {
           // ignore parse error
         }
-        if (response.statusCode == 401) {
+        if (response.statusCode == 401 && movedTo != null) {
+          errorMessage = 'You changed your MiniGuru ID. Your new ID is $movedTo - please log in with it.';
+        } else if (response.statusCode == 401) {
           errorMessage = tr('Invalid email or password');
         } else if (response.statusCode == 404) {
           errorMessage = tr('Account not found. Please sign up first.');

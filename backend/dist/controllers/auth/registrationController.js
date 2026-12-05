@@ -12,6 +12,7 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const emailService_1 = require("../../services/emailService");
 const prismaClient_1 = __importDefault(require("../../utils/prismaClient"));
 const logger_1 = __importDefault(require("../../logger"));
+const uniqueLoginId_1 = require("../../utils/uniqueLoginId");
 function toIdSegment(s) {
     return s.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
 }
@@ -25,11 +26,7 @@ async function generateId(req, res) {
         let candidate = `${base}@miniguru.in`;
         let counter = 2;
         while (true) {
-            const [inUsers, inPending] = await Promise.all([
-                prismaClient_1.default.user.findUnique({ where: { email: candidate } }),
-                prismaClient_1.default.pendingRegistration.findUnique({ where: { miniguruId: candidate } }),
-            ]);
-            if (!inUsers && !inPending)
+            if (!(await (0, uniqueLoginId_1.isLoginIdTaken)(candidate)))
                 break;
             candidate = `${base}${counter}@miniguru.in`;
             counter++;
@@ -57,7 +54,7 @@ async function sendOtp(req, res) {
         if (isNaN(ageNum) || ageNum < 4 || ageNum > 18) {
             return res.status(400).json({ error: 'Age must be between 4 and 18' });
         }
-        const taken = await prismaClient_1.default.user.findUnique({ where: { email: miniguruId } });
+        const taken = await (0, uniqueLoginId_1.isLoginIdTaken)(String(miniguruId));
         if (taken) {
             return res.status(409).json({ error: 'This MiniGuru ID was just taken. Please go back and get a new one.' });
         }

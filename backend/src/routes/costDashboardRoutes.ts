@@ -43,6 +43,8 @@ router.get('/amazon-estimate', async (_req: Request, res: Response) => {
   try {
     const pct = Number(process.env.AMAZON_EST_COMMISSION_PCT) > 0 ? Number(process.env.AMAZON_EST_COMMISSION_PCT) : 2;
     const rows = await prisma.listShare.findMany({
+      // 'kit-forward' rows (older versions) were the same list counted a second time, so they are left out.
+      where: { source: { not: 'kit-forward' } },
       select: { amazonValue: true, totalValue: true, itemCount: true, amazonItems: true, createdAt: true },
     });
     const now = Date.now();

@@ -6,6 +6,8 @@ import prisma from '../../utils/prismaClient';
 import logger from '../../logger';
 
 
+import { isLoginIdTaken } from '../../utils/uniqueLoginId';
+
 function toIdSegment(s: string): string {
   return s.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
 }
@@ -20,11 +22,7 @@ export async function generateId(req: Request, res: Response) {
     let candidate = `${base}@miniguru.in`;
     let counter = 2;
     while (true) {
-      const [inUsers, inPending] = await Promise.all([
-        prisma.user.findUnique({ where: { email: candidate } }),
-        prisma.pendingRegistration.findUnique({ where: { miniguruId: candidate } }),
-      ]);
-      if (!inUsers && !inPending) break;
+      if (!(await isLoginIdTaken(candidate))) break;
       candidate = `${base}${counter}@miniguru.in`;
       counter++;
     }
@@ -51,7 +49,7 @@ export async function sendOtp(req: Request, res: Response) {
     if (isNaN(ageNum) || ageNum < 4 || ageNum > 18) {
       return res.status(400).json({ error: 'Age must be between 4 and 18' });
     }
-    const taken = await prisma.user.findUnique({ where: { email: miniguruId } });
+    const taken = await isLoginIdTaken(String(miniguruId));
     if (taken) {
       return res.status(409).json({ error: 'This MiniGuru ID was just taken. Please go back and get a new one.' });
     }

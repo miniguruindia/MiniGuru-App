@@ -87,6 +87,9 @@ model User {
   parentName   String?
   parentPhone  String?
   guardianEmail String?
+  // Earlier MiniGuru IDs after a self-service ID change (Dec 2026). Kept so nobody can re-register an old ID
+  // and so the login screen can say "your ID was changed to ...".
+  previousLoginIds String[]
   emailVerified Boolean  @default(false)
   // ── Contact verification (email + phone), on-demand, not blocking ──────
   // Verification is never required at registration — it can be requested

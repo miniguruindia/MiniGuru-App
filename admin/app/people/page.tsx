@@ -54,7 +54,16 @@ function DirectoryTab() {
       if (res.status === 403) { setError('forbidden'); return }
       if (!res.ok) { setError(`${res.status}`); return }
       const data = await res.json()
-      setUsers(Array.isArray(data.data) ? data.data : [])
+      let all: User[] = Array.isArray(data.data) ? data.data : []
+      // The server sends 500 people per page, newest first. Load the other pages too, so the OLDEST accounts are not left out.
+      const pages = Number(data.meta?.totalPages) || 1
+      for (let pg = 2; pg <= pages; pg++) {
+        const r2 = await fetch(`${API_BASE}/admin/users/?page=${pg}`, { headers: { Authorization: `Bearer ${token}` } })
+        if (!r2.ok) break
+        const d2 = await r2.json()
+        if (Array.isArray(d2.data)) all = all.concat(d2.data)
+      }
+      setUsers(all)
     } catch (err: any) {
       setError(err?.message || 'unknown')
     } finally {

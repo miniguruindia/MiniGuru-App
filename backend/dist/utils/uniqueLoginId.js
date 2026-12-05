@@ -19,6 +19,16 @@ async function isLoginIdTaken(id, excludeUserId) {
     });
     if (user)
         return true;
+    // An ID someone gave up by changing it stays reserved for them (so the old ID cannot be re-registered as a new, empty account).
+    const retired = await prismaClient_1.default.user.findFirst({
+        where: {
+            previousLoginIds: { has: id.trim().toLowerCase() },
+            ...(excludeUserId ? { NOT: { id: excludeUserId } } : {}),
+        },
+        select: { id: true },
+    });
+    if (retired)
+        return true;
     const pending = await prismaClient_1.default.pendingRegistration.findFirst({
         where: { miniguruId: { equals: id, mode: 'insensitive' } },
         select: { id: true },
