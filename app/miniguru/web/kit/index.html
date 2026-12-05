@@ -75,6 +75,24 @@ h1{font-size:22px;margin:8px 0 4px}
     <button id="fsend" type="button">Approve and send</button>
     <div class="fmsg" id="fmsg"></div>
   </div>
+  <div class="fwd" id="own" style="border-color:#12B24A">
+    <h2>&#9993;&#65039; Send from my own email</h2>
+    <p>Got requests from 2 or 3 children? Add their lists here, then send one combined, approved list from <b>your own school email</b> to purchase, with the head copied in. Only ticked items are included.</p>
+    <label for="xlink">Add another child's list (paste the kit link from that email)</label>
+    <input id="xlink" placeholder="https://miniguru.in/kit/?i=...">
+    <button id="xadd" type="button" style="background:#12B24A">Add this list</button>
+    <button id="xclear" type="button" style="background:#fff;color:#666;border:1px solid #e5e8f4;display:none">Remove added lists</button>
+    <div class="fmsg" id="xmsg"></div>
+    <label for="oto">Purchase department email</label><input id="oto" type="email" maxlength="120" placeholder="purchase@school.edu">
+    <label for="occ">Head / office email to copy (optional)</label><input id="occ" type="email" maxlength="120" placeholder="head@school.edu">
+    <label for="oname">Your name</label><input id="oname" maxlength="60" placeholder="For example: Mrs. Sharma, T-LAB facilitator">
+    <label for="onote">Note (optional)</label><textarea id="onote" rows="2" maxlength="300"></textarea>
+    <button id="omail" type="button" style="background:#12B24A">&#128231; Open in my email app</button>
+    <button id="ogmail" type="button" style="background:#fff;color:#12B24A;border:2px solid #12B24A">Open Gmail</button>
+    <button id="ocopy" type="button" style="background:#fff;color:#5B6EF5;border:2px solid #5B6EF5">&#128203; Copy email</button>
+    <div class="fmsg" id="omsg"></div>
+    <p>The email is sent from your own account, so MiniGuru does not see it. Prices are estimates.</p>
+  </div>
   <div class="saved" id="saved"><b>Saved.</b> You can close this page now. To carry on later, open the same link from your email &mdash; your progress will be here for 7 days.</div>
   <div class="acts">
     <button class="save" id="btnsave">&#10003; Save and close</button>
@@ -88,12 +106,31 @@ h1{font-size:22px;margin:8px 0 4px}
   var API = 'https://miniguru-backend-130420985234.asia-south1.run.app';
   var params = new URLSearchParams(location.search);
   var raw = (params.get('i') || '').slice(0, 2000);
-  var items = raw.split('_').map(function (p) {
-    var a = p.split('-');
-    var asin = (a[0] || '').toUpperCase();
-    var qty = Math.max(1, Math.min(999, parseInt(a[1], 10) || 1));
-    return /^[A-Z0-9]{10}$/.test(asin) ? { asin: asin, qty: qty } : null;
-  }).filter(Boolean).slice(0, 80);
+  function parseItems(r) {
+    return String(r || '').split('_').map(function (p) {
+      var a = p.split('-');
+      var asin = (a[0] || '').toUpperCase();
+      var qty = Math.max(1, Math.min(999, parseInt(a[1], 10) || 1));
+      return /^[A-Z0-9]{10}$/.test(asin) ? { asin: asin, qty: qty } : null;
+    }).filter(Boolean);
+  }
+  // Lists added from other children's emails (kept on this device for 7 days).
+  var XKEY = 'mgkitx:' + raw;
+  var extras = [];
+  try { var xs = JSON.parse(localStorage.getItem(XKEY) || 'null'); if (xs && xs.t && Date.now() - xs.t < 7 * 86400000 && Array.isArray(xs.l)) extras = xs.l.slice(0, 10); } catch (e) {}
+  function saveExtras() { try { localStorage.setItem(XKEY, JSON.stringify({ t: Date.now(), l: extras })); } catch (e) {} }
+  // Same item in two lists becomes one line with the quantities added.
+  function mergeAll() {
+    var by = {}, out = [];
+    [raw].concat(extras).forEach(function (r) {
+      parseItems(r).forEach(function (it) {
+        if (by[it.asin]) by[it.asin].qty = Math.min(999, by[it.asin].qty + it.qty);
+        else { by[it.asin] = { asin: it.asin, qty: it.qty }; out.push(by[it.asin]); }
+      });
+    });
+    return out.slice(0, 80);
+  }
+  var items = mergeAll();
 
   var listEl = document.getElementById('list');
   if (!items.length) {
@@ -154,6 +191,16 @@ h1{font-size:22px;margin:8px 0 4px}
   }
 
   // Same cart link as the Shop > My Kit button in the MiniGuru app: ASIN.n + Quantity.n (1 to 10), AssociateTag last, 10 items per link.
+  function cartUrls(list) {
+    var urls = [];
+    for (var s = 0; s < list.length; s += 10) {
+      var ps = [];
+      list.slice(s, s + 10).forEach(function (it, i) { ps.push('ASIN.' + (i + 1) + '=' + it.asin + '&Quantity.' + (i + 1) + '=' + Math.max(1, Math.min(10, qtyOf(it)))); });
+      urls.push('https://www.amazon.in/gp/aws/cart/add.html?' + ps.join('&') + '&AssociateTag=' + TAG);
+    }
+    return urls;
+  }
+
   function renderCart() {
     var box = document.getElementById('cart');
     var list = ticked();
@@ -186,7 +233,7 @@ h1{font-size:22px;margin:8px 0 4px}
 
   // Forward to purchase: only on links that MiniGuru emailed (they carry a signature s).
   var SIG = (params.get('s') || '').slice(0, 64);
-  if (SIG) {
+  if (SIG && !extras.length) {
     var fwd = document.getElementById('fwd'); fwd.style.display = 'block';
     var sending = false;
     ['fname', 'fto', 'fcc'].forEach(function (id) { try { document.getElementById(id).value = localStorage.getItem('mgkitf:' + id) || ''; } catch (e) {} });
@@ -217,7 +264,102 @@ h1{font-size:22px;margin:8px 0 4px}
     };
   }
 
-  render();
+  // ---- Send from my own email ----
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ownFields() { return { to: document.getElementById('oto').value.trim(), cc: document.getElementById('occ').value.trim(), name: document.getElementById('oname').value.trim(), note: document.getElementById('onote').value.trim() }; }
+  function lineFor(it) { var d = info[it.asin] || {}; var q = qtyOf(it); return (d.name || ('Item ' + it.asin)) + ' x ' + q + (d.price ? ' (about Rs ' + Math.round(d.price * q) + ')' : ''); }
+  function subjectLine(n) { return 'Approved purchase request - MiniGuru (' + n + ' item' + (n > 1 ? 's' : '') + ')'; }
+  function totalOf(list) { var t = 0; list.forEach(function (it) { var d = info[it.asin] || {}; if (d.price) t += d.price * qtyOf(it); }); return Math.round(t); }
+  function buildText(list, f) {
+    var L = ['Hello,', '', 'Please purchase the approved items below.'];
+    if (f.note) L.push('', f.note);
+    L.push('');
+    list.forEach(function (it, i) { L.push((i + 1) + '. ' + lineFor(it)); });
+    var t = totalOf(list); if (t) L.push('', 'Approximate total: Rs ' + t + ' (estimate; please check the price on Amazon)');
+    var urls = cartUrls(list);
+    L.push('', urls.length > 1 ? 'Add to Amazon cart (open every part):' : 'Add all to Amazon cart:');
+    urls.forEach(function (u, i) { L.push((urls.length > 1 ? 'Part ' + (i + 1) + ': ' : '') + u); });
+    L.push('', 'Approved by: ' + (f.name || ''), '', 'Sent with MiniGuru (miniguru.in)');
+    return L.join('\n');
+  }
+  function buildHtml(list, f) {
+    var h = '<div style="font-family:Arial,sans-serif;font-size:14px"><p>Hello,</p><p>Please purchase the approved items below.</p>';
+    if (f.note) h += '<p>' + esc(f.note) + '</p>';
+    h += '<ol>'; list.forEach(function (it) { h += '<li>' + esc(lineFor(it)) + '</li>'; }); h += '</ol>';
+    var t = totalOf(list); if (t) h += '<p>Approximate total: Rs ' + t + ' <span style="color:#888">(estimate; please check the price on Amazon)</span></p>';
+    var urls = cartUrls(list);
+    urls.forEach(function (u, i) { h += '<p><a href="' + u + '" style="background:#FF9900;color:#fff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:20px;display:inline-block">&#128722; Add all to Amazon cart' + (urls.length > 1 ? ' (part ' + (i + 1) + ' of ' + urls.length + ')' : '') + '</a></p>'; });
+    h += '<p>Approved by: ' + esc(f.name || '') + '</p><p style="color:#888;font-size:12px">Sent with MiniGuru (miniguru.in)</p></div>';
+    return h;
+  }
+  function ownCheck(needTo) {
+    var m = document.getElementById('omsg'); m.className = 'fmsg bad';
+    var f = ownFields(), list = ticked();
+    if (!list.length) { m.textContent = 'Please tick at least one item.'; return null; }
+    if (needTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.to)) { m.textContent = 'Please enter the purchase department email.'; return null; }
+    if (f.cc && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.cc)) { m.textContent = 'The head / office email does not look right.'; return null; }
+    ['oto', 'occ', 'oname'].forEach(function (id) { try { localStorage.setItem('mgkito:' + id, document.getElementById(id).value); } catch (e) {} });
+    m.className = 'fmsg'; m.textContent = '';
+    return { f: f, list: list };
+  }
+  ['oto', 'occ', 'oname'].forEach(function (id) { try { document.getElementById(id).value = localStorage.getItem('mgkito:' + id) || ''; } catch (e) {} });
+  document.getElementById('omail').onclick = function () {
+    var c = ownCheck(true); if (!c) return;
+    var u = 'mailto:' + encodeURIComponent(c.f.to) + '?subject=' + encodeURIComponent(subjectLine(c.list.length)) + (c.f.cc ? '&cc=' + encodeURIComponent(c.f.cc) : '') + '&body=' + encodeURIComponent(buildText(c.list, c.f));
+    var m = document.getElementById('omsg');
+    if (u.length > 6500) { m.className = 'fmsg bad'; m.textContent = 'This list is too long for the email app button. Please use "Copy email" and paste it into a new email.'; return; }
+    location.href = u;
+    m.className = 'fmsg ok'; m.textContent = 'Your email app should open with the email ready. Check it and press Send.';
+  };
+  document.getElementById('ogmail').onclick = function () {
+    var c = ownCheck(true); if (!c) return;
+    var u = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(c.f.to) + (c.f.cc ? '&cc=' + encodeURIComponent(c.f.cc) : '') + '&su=' + encodeURIComponent(subjectLine(c.list.length)) + '&body=' + encodeURIComponent(buildText(c.list, c.f));
+    var m = document.getElementById('omsg');
+    if (u.length > 7500) { m.className = 'fmsg bad'; m.textContent = 'This list is too long for the Gmail button. Please use "Copy email" and paste it into a new email.'; return; }
+    window.open(u, '_blank', 'noopener');
+    m.className = 'fmsg ok'; m.textContent = 'Gmail opened in a new tab with the email ready. Check it and press Send.';
+  };
+  document.getElementById('ocopy').onclick = function () {
+    var c = ownCheck(false); if (!c) return;
+    var m = document.getElementById('omsg'), txt = buildText(c.list, c.f), html = buildHtml(c.list, c.f);
+    var head = 'To: ' + (c.f.to || '') + (c.f.cc ? '\nCc: ' + c.f.cc : '') + '\nSubject: ' + subjectLine(c.list.length) + '\n\n';
+    function done() { m.className = 'fmsg ok'; m.textContent = 'Copied. Open a new email from your own account, paste it, add the purchase and head addresses, and send.'; }
+    function plain() { try { navigator.clipboard.writeText(txt).then(done, function () { m.className = 'fmsg bad'; m.textContent = 'Could not copy. Please select the text below and copy it.'; showBox(head + txt); }); } catch (e) { showBox(head + txt); } }
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([txt], { type: 'text/plain' }) })]).then(done, plain);
+      } else plain();
+    } catch (e) { plain(); }
+  };
+  function showBox(t) { var m = document.getElementById('omsg'); var ta = document.createElement('textarea'); ta.rows = 8; ta.value = t; ta.style.marginTop = '8px'; m.appendChild(ta); ta.focus(); ta.select(); }
+
+  // ---- Combine several children's lists ----
+  function xrefresh() {
+    document.getElementById('xclear').style.display = extras.length ? 'inline-block' : 'none';
+    var m = document.getElementById('xmsg');
+    if (extras.length) { m.className = 'fmsg ok'; m.textContent = 'Combined: this list + ' + extras.length + ' more list' + (extras.length > 1 ? 's' : '') + ' (' + items.length + ' items). The MiniGuru approval form is hidden for combined lists, so send from your own email below.'; }
+    var f = document.getElementById('fwd'); if (f && extras.length) f.style.display = 'none';
+  }
+  document.getElementById('xadd').onclick = function () {
+    var m = document.getElementById('xmsg'), v = document.getElementById('xlink').value.trim(), r = '';
+    try { r = new URL(v).searchParams.get('i') || ''; } catch (e) { r = /^[A-Za-z0-9_-]+$/.test(v) ? v : ''; }
+    r = r.slice(0, 2000);
+    if (!parseItems(r).length) { m.className = 'fmsg bad'; m.textContent = 'That does not look like a MiniGuru kit link. Please copy the full link from the email.'; return; }
+    if (r === raw || extras.indexOf(r) !== -1) { m.className = 'fmsg bad'; m.textContent = 'That list is already added.'; return; }
+    if (extras.length >= 9) { m.className = 'fmsg bad'; m.textContent = 'You can combine up to 10 lists.'; return; }
+    extras.push(r); saveExtras(); items = mergeAll();
+    document.getElementById('xlink').value = '';
+    render(); xrefresh(); fetchInfo();
+  };
+  document.getElementById('xclear').onclick = function () {
+    extras = []; saveExtras(); items = mergeAll(); render();
+    var m = document.getElementById('xmsg'); m.className = 'fmsg'; m.textContent = 'Added lists removed.';
+    document.getElementById('xclear').style.display = 'none';
+    var f = document.getElementById('fwd'); if (SIG && f) f.style.display = 'block';
+  };
+
+  render(); xrefresh();
+  function fetchInfo() {
   // Names, pictures and prices come from the public MiniGuru list. If it is slow or fails, the Buy buttons still work.
   fetch(API + '/materials').then(function (r) { return r.json(); }).then(function (list) {
     (Array.isArray(list) ? list : []).forEach(function (m) {
@@ -226,6 +368,8 @@ h1{font-size:22px;margin:8px 0 4px}
     });
     render();
   }).catch(function () {});
+  }
+  fetchInfo();
 })();
 </script>
 </body>
