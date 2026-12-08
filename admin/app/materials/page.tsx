@@ -56,6 +56,11 @@ const EMPTY_MAT = {
 // bulk-added catalog (pack/set/kit/bottle/…) — previously missing, which
 // made those materials' unit look like "piece" in the dropdown.
 // ── "Goins needs review" — same pack rule as backend/src/utils/goinsPricing.ts ──
+// Admin opening an Amazon link must not count as a customer click: drop the affiliate tag.
+function plainAmazon(u?: string | null): string {
+  return String(u || '').replace(/([?&])(tag|AssociateTag)=[^&]*&?/g, '$1').replace(/[?&]$/, '')
+}
+
 function packQtyClear(unitRaw?: string | null): boolean {
   const u = (unitRaw || 'piece').trim().toLowerCase()
   if (u === '' || u === 'piece' || u === 'pc' || u === 'unit' || u === 'each') return true
@@ -266,7 +271,7 @@ function FindOnAmazonModal({ material: m, apiBase, onClose, onPicked }: {
                   </div>
                   <div className="flex-1 min-w-0">
                     <a
-                      href={r.detailPageUrl || `https://www.amazon.in/dp/${r.asin}`}
+                      href={plainAmazon(r.detailPageUrl) || `https://www.amazon.in/dp/${r.asin}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-sm text-blue-700 underline line-clamp-2"
@@ -410,7 +415,7 @@ function AsinRow({ material: m, apiBase, onSaved, onFlash }: {
       </td>
       <td className="px-4 py-2">
         {m.amazonUrl ? (
-          <a href={m.amazonUrl} target="_blank" rel="noopener"
+          <a href={plainAmazon(m.amazonUrl)} target="_blank" rel="noopener"
             className="text-xs text-orange-600 hover:underline">View ↗</a>
         ) : <span className="text-xs text-gray-300">—</span>}
       </td>
@@ -1385,7 +1390,7 @@ function AiSuggestionsTab({ apiBase, onMaterialsChanged, flash, onEditMaterial }
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       {m.amazonUrl && (
-                        <a href={m.amazonUrl} target="_blank" rel="noopener"
+                        <a href={plainAmazon(m.amazonUrl)} target="_blank" rel="noopener"
                           className="text-xs text-orange-600 hover:underline whitespace-nowrap px-1">View ↗</a>
                       )}
                       <button onClick={() => setFindingFor({ id: m.id, name: m.name })}
@@ -1423,7 +1428,7 @@ function AiSuggestionsTab({ apiBase, onMaterialsChanged, flash, onEditMaterial }
                         className="px-2 py-1 bg-white border border-orange-300 text-orange-600 rounded text-xs hover:bg-orange-50 whitespace-nowrap">
                         🔍 Find
                       </button>
-                      <a href={`https://www.amazon.in/s?k=${encodeURIComponent(s.searchedQuery || s.materialName)}&tag=miniguru04-21`}
+                      <a href={`https://www.amazon.in/s?k=${encodeURIComponent(s.searchedQuery || s.materialName)}`}
                         target="_blank" rel="noopener"
                         className="text-xs text-orange-600 hover:underline whitespace-nowrap">
                         Search on Amazon ↗
@@ -1996,7 +2001,7 @@ function MaterialsPageInner() {
                               🔍 Find
                             </button>
                             {m.amazonUrl && (
-                              <a href={m.amazonUrl} target="_blank" rel="noopener"
+                              <a href={plainAmazon(m.amazonUrl)} target="_blank" rel="noopener"
                                 className="px-2 py-1 border border-gray-200 text-orange-600 rounded text-xs hover:bg-orange-50">
                                 View ↗
                               </a>
@@ -3105,7 +3110,7 @@ function SuggestionsTab() {
                     <p className="text-xs text-amber-600 mt-0.5">Suggested Goins rate: {s.requestedGoinsPrice}G</p>
                   )}
                   <a
-                    href={`https://www.amazon.in/s?k=${encodeURIComponent(s.suggestion)}&tag=miniguru04-21`}
+                    href={`https://www.amazon.in/s?k=${encodeURIComponent(s.suggestion)}`}
                     target="_blank" rel="noopener"
                     className="text-xs text-orange-600 hover:underline mt-1 inline-block"
                   >

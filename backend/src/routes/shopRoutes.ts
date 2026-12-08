@@ -144,7 +144,7 @@ function cartButtons(lines: { asin: any; qty: any }[], school: boolean): string 
 
 // "Your kit" page: every item turns green once opened, so nothing is missed or opened twice.
 // Only ASIN and quantity travel in the link; names and pictures load on the page from the public list.
-function kitPageUrl(lines: { asin: any; qty: any }[]): string | null {
+function kitPageUrl(lines: { asin: any; qty: any }[], forName?: any): string | null {
   const merged = new Map<string, number>();
   for (const l of lines) {
     const a = String(l.asin || '').trim().toUpperCase();
@@ -154,7 +154,9 @@ function kitPageUrl(lines: { asin: any; qty: any }[]): string | null {
   if (merged.size === 0) return null;
   const parts = Array.from(merged.entries()).slice(0, 80).map(([a, q]) => a + '-' + q);
   const joined = parts.join('_');
-  return 'https://miniguru.in/kit/?i=' + joined + '&s=' + kitSig(joined);
+  // Optional label of whom the list is for (the child's first name); the kit page lets the approver change it.
+  const fn = String(forName || '').replace(/[<>&"'\s]+/g, ' ').trim().split(' ')[0].slice(0, 30);
+  return 'https://miniguru.in/kit/?i=' + joined + '&s=' + kitSig(joined) + (fn ? '&f=' + encodeURIComponent(fn) : '');
 }
 function kitButton(url: string | null, school: boolean): string {
   if (!url) return '';
@@ -235,7 +237,7 @@ ${rows}
 ${totalEst > 0 ? '<tr style="background:#f5f7ff"><td colspan="2" style="padding:10px 12px;font-weight:700">Total</td><td style="padding:10px 12px;font-weight:700;color:#5B6EF5;text-align:right">&#8377;' + totalEst + '</td><td></td></tr>' : ''}
 </table>
 ${cartButtons(items.map((i: any) => ({ asin: i.amazonASIN, qty: i.qty })), false)}
-${kitButton(kitPageUrl(items.map((i: any) => ({ asin: i.amazonASIN, qty: i.qty }))), false)}
+${kitButton(kitPageUrl(items.map((i: any) => ({ asin: i.amazonASIN, qty: i.qty })), childName), false)}
 <p style="color:#aaa;font-size:12px;text-align:center;margin:0 0 18px">Prices are estimates. Pay via UPI, card or COD.</p>
 <div style="background:#f0f4ff;border-radius:10px;padding:16px 20px">
 <p style="margin:0;color:#5B6EF5;font-weight:700">&#9989; What happens next?</p>
@@ -267,7 +269,7 @@ ${schoolRows}
 ${totalEst > 0 ? '<tr><td colspan="3" style="padding:8px 10px;font-weight:700">Estimated total</td><td style="padding:8px 10px;font-weight:700;text-align:right">&#8377;' + totalEst + '</td><td></td></tr>' : ''}
 </table>
 ${cartButtons(items.map((i: any) => ({ asin: i.amazonASIN, qty: i.qty })), true)}
-${kitButton(kitPageUrl(items.map((i: any) => ({ asin: i.amazonASIN, qty: i.qty }))), true)}
+${kitButton(kitPageUrl(items.map((i: any) => ({ asin: i.amazonASIN, qty: i.qty })), childName), true)}
 <p style="color:#888;font-size:12px;margin:8px 0 0">Prices are estimates; please check the current price on Amazon. Items marked Local are best bought nearby.</p>
 <p style="margin-top:22px">Regards,<br>T-LAB facilitator, ${escHtml(schoolName || 'our school')}</p>
 <hr style="border:none;border-top:1px solid #e5e5e5;margin:26px 0 14px">
@@ -486,12 +488,16 @@ router.post('/forward-kit', async (req: Request, res: Response) => {
     const cc = parseCc(b.ccEmails, to);
     const approver = String(b.approverName || '').replace(/[<>]/g, '').trim().slice(0, 60);
     const note = String(b.note || '').replace(/[<>]/g, '').trim().slice(0, 300);
-
+    const role = String(b.role || '').replace(/[<>]/g, '').trim().slice(0, 60);
+    const org = String(b.org || '').replace(/[<>]/g, '').trim().slice(0, 80);
+    const whoLine = [approver, role, org].filter(Boolean).join(', ');
+    const forMap = new Map<string, string>();
     const chosen = new Map<string, number>();
     for (const it of Array.isArray(b.items) ? b.items.slice(0, 80) : []) {
       const asin = String(it && it.asin || '').toUpperCase();
       if (!asked.has(asin)) continue; // only items that were on the original list
       chosen.set(asin, Math.max(1, Math.min(999, Math.floor(Number(it.qty)) || 1)));
+      forMap.set(asin, String(it.forWho || '').replace(/[<>]/g, '').trim().slice(0, 40) || 'STEAM LAB');
     }
     if (chosen.size === 0) return res.status(400).json({ error: 'Please tick at least one item.' });
     const lines = Array.from(chosen.entries()).map(([asin, qty]) => ({ asin, qty }));
@@ -509,7 +515,8 @@ router.post('/forward-kit', async (req: Request, res: Response) => {
       const was = asked.get(l.asin) || l.qty;
       return '<tr>'
         + '<td style="padding:6px 10px;border-bottom:1px solid #e5e5e5;text-align:center;color:#12B24A;font-weight:700">&#10004;</td>'
-        + '<td style="padding:6px 10px;border-bottom:1px solid #e5e5e5">' + itemLink(m.name || ('Item ' + l.asin), l.asin) + '</td>'
+        + '<td style="padding:6px 10px;border-bottom:1px solid #e5e5e5">' + itemLink(m.name || 'Amazon product', l.asin) + '</td>'
+        + '<td style="padding:6px 10px;border-bottom:1px solid #e5e5e5;text-align:center">' + escHtml(forMap.get(l.asin) || 'STEAM LAB') + '</td>'
         + '<td style="padding:6px 10px;border-bottom:1px solid #e5e5e5;text-align:center">' + l.qty + ' ' + escHtml(m.unit || 'piece')
         + (was !== l.qty ? '<div style="color:#999;font-size:11px">asked for ' + was + '</div>' : '') + '</td>'
         + '<td style="padding:6px 10px;border-bottom:1px solid #e5e5e5;text-align:right">' + (price ? '&#8377;' + price : '-') + '</td>'
@@ -519,14 +526,14 @@ router.post('/forward-kit', async (req: Request, res: Response) => {
     const html = '<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#ffffff;color:#222">'
       + '<div style="max-width:620px;margin:0 auto;padding:24px;font-size:15px;line-height:1.55">'
       + '<p>Dear Purchase Department,</p>'
-      + '<p><strong>' + (approver ? escHtml(approver) : 'The approver') + '</strong> has approved the items below for purchase'
+      + '<p><strong>' + (whoLine ? escHtml(whoLine) : 'The approver') + '</strong> has approved the items below for purchase'
       + (notAsked > 0 ? ' (' + notAsked + ' item' + (notAsked > 1 ? 's' : '') + ' on the original list were not approved and are not included)' : '') + '.</p>'
       + (note ? '<p style="background:#f6f6f6;padding:8px 12px;border-radius:6px">Note: ' + escHtml(note) + '</p>' : '')
       + (cc.length ? '<p style="color:#666;font-size:13px;margin:0 0 12px">Marked to ' + cc.map(escHtml).join(', ') + ' to keep them in the loop.</p>' : '')
       + '<table width="100%" style="border-collapse:collapse;border:1px solid #e5e5e5;margin:14px 0;font-size:14px">'
-      + '<tr style="background:#f6f6f6"><th style="padding:7px 10px">Approved</th><th style="padding:7px 10px;text-align:left">Item</th><th style="padding:7px 10px">Qty</th><th style="padding:7px 10px;text-align:right">Est.</th><th style="padding:7px 10px"></th></tr>'
+      + '<tr style="background:#f6f6f6"><th style="padding:7px 10px">Approved</th><th style="padding:7px 10px;text-align:left">Item</th><th style="padding:7px 10px">For</th><th style="padding:7px 10px">Qty</th><th style="padding:7px 10px;text-align:right">Est.</th><th style="padding:7px 10px"></th></tr>'
       + rows
-      + (total > 0 ? '<tr><td colspan="3" style="padding:8px 10px;font-weight:700">Estimated total</td><td style="padding:8px 10px;font-weight:700;text-align:right">&#8377;' + total + '</td><td></td></tr>' : '')
+      + (total > 0 ? '<tr><td colspan="4" style="padding:8px 10px;font-weight:700">Estimated total</td><td style="padding:8px 10px;font-weight:700;text-align:right">&#8377;' + total + '</td><td></td></tr>' : '')
       + '</table>'
       + cartButtons(lines, true)
       + '<p style="color:#888;font-size:12px;margin:8px 0 0">Prices are estimates; please check the current price on Amazon. Only the items above are approved: nothing else should be bought.</p>'

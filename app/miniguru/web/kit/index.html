@@ -21,6 +21,10 @@ h1{font-size:22px;margin:8px 0 4px}
 .row{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
 .row.done{border-color:var(--green);background:#EAFBF0}
 .row.off{opacity:.55}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 2px;font-weight:800;font-size:14px}
+.grp input,.forw input{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;width:150px}
+.forw{font-size:12px;color:var(--mute);margin-top:4px}
+.hint{font-size:12px;color:var(--mute);margin:8px 0 0}
 .qty{display:inline-flex;align-items:center;gap:6px;margin-top:4px}
 .qty button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;font-weight:900;font-size:16px;line-height:1;cursor:pointer}
 .qty b{min-width:26px;text-align:center}
@@ -69,6 +73,8 @@ h1{font-size:22px;margin:8px 0 4px}
     <h2>&#9989; Approve and send to purchase</h2>
     <p>Teacher or approver: tick the items that are approved and set the quantities above. Only ticked items are sent.</p>
     <label for="fname">Your name</label><input id="fname" maxlength="60" placeholder="For example: Mrs. Sharma, T-LAB facilitator">
+    <label for="frole">Your role (optional)</label><input id="frole" maxlength="60" placeholder="For example: T-LAB facilitator">
+    <label for="forg">School / organisation (optional)</label><input id="forg" maxlength="80" placeholder="For example: Sunbeam School">
     <label for="fto">Purchase department email</label><input id="fto" type="email" maxlength="120" placeholder="purchase@school.edu">
     <label for="fcc">Office email to copy (optional)</label><input id="fcc" type="email" maxlength="120" placeholder="office@school.edu">
     <label for="fnote">Note (optional)</label><textarea id="fnote" rows="2" maxlength="300"></textarea>
@@ -78,19 +84,23 @@ h1{font-size:22px;margin:8px 0 4px}
   <div class="fwd" id="own" style="border-color:#12B24A">
     <h2>&#9993;&#65039; Send from my own email</h2>
     <p>Got requests from 2 or 3 children? Add their lists here, then send one combined, approved list from <b>your own school email</b> to purchase, with the head copied in. Only ticked items are included.</p>
-    <label for="xlink">Add children's lists (paste a MiniGuru kit link or an Amazon cart / product link; one or several, one per line)</label>
+    <label for="xlink">Add the children's lists: paste the whole emails you received (or just their kit / Amazon cart links), one after another</label>
     <textarea id="xlink" rows="3" placeholder="https://miniguru.in/kit/?i=...&#10;https://www.amazon.in/gp/aws/cart/add.html?ASIN.1=..."></textarea>
     <button id="xadd" type="button" style="background:#12B24A">Add this list</button>
     <button id="xclear" type="button" style="background:#fff;color:#666;border:1px solid #e5e8f4;display:none">Remove added lists</button>
     <div class="fmsg" id="xmsg"></div>
+    <label for="opn">Purchase person's name (for "Dear ...")</label><input id="opn" maxlength="60" placeholder="For example: Sandeep Sir">
     <label for="oto">Purchase department email</label><input id="oto" type="email" maxlength="120" placeholder="purchase@school.edu">
+    <label for="ocart">Amazon cart in the email</label><select id="ocart" style="width:100%;font:inherit;font-size:14px;padding:8px 10px;border:1px solid #e5e8f4;border-radius:8px"><option value="all">One cart button for all children</option><option value="each">One cart button under each child</option></select>
     <label for="occ">Head / office email to copy (optional)</label><input id="occ" type="email" maxlength="120" placeholder="head@school.edu">
-    <label for="oname">Your name</label><input id="oname" maxlength="60" placeholder="For example: Mrs. Sharma, T-LAB facilitator">
+    <label for="oname">Your name (the person sending)</label><input id="oname" maxlength="60" placeholder="For example: Mrs. Sharma">
+    <label for="orole">Your role</label><input id="orole" maxlength="60" placeholder="For example: T-LAB facilitator">
+    <label for="oorg">School / organisation</label><input id="oorg" maxlength="80" placeholder="For example: Sunbeam School, Varanasi">
+    <label for="oauth">Approving authority (optional)</label><input id="oauth" maxlength="80" placeholder="For example: Mr. Rao, Principal">
     <label for="onote">Note (optional)</label><textarea id="onote" rows="2" maxlength="300"></textarea>
-    <button id="omail" type="button" style="background:#12B24A">&#128231; Open in my email app</button>
-    <button id="ogmail" type="button" style="background:#fff;color:#12B24A;border:2px solid #12B24A">Open Gmail</button>
-    <button id="ocopy" type="button" style="background:#fff;color:#5B6EF5;border:2px solid #5B6EF5">&#128203; Copy email</button>
+    <button id="ocopy" type="button" style="background:#fff;color:#5B6EF5;border:2px solid #5B6EF5">&#128203; Copy email (with the Add-to-cart button)</button>
     <div class="fmsg" id="omsg"></div>
+    <p class="hint">Press <b>Copy email</b>, open a new email in your own account (Gmail, Outlook, school mail) and paste. The items, the names and the orange <b>Add all to Amazon cart</b> button come with it. Then add the To and Cc addresses and send.</p>
     <p>The email is sent from your own account, so MiniGuru does not see it. Prices are estimates.</p>
   </div>
   <div class="saved" id="saved"><b>Saved.</b> You can close this page now. To carry on later, open the same link from your email &mdash; your progress will be here for 7 days.</div>
@@ -114,54 +124,77 @@ h1{font-size:22px;margin:8px 0 4px}
       return /^[A-Z0-9]{10}$/.test(asin) ? { asin: asin, qty: qty } : null;
     }).filter(Boolean);
   }
-  // Lists added from other children's emails (kept on this device for 7 days).
+  // Lists added from other children's emails (kept on this device for 7 days). Each list is {r: "ASIN-qty_...", f: "child name"}.
   var XKEY = 'mgkitx:' + raw;
   var extras = [];
-  try { var xs = JSON.parse(localStorage.getItem(XKEY) || 'null'); if (xs && xs.t && Date.now() - xs.t < 7 * 86400000 && Array.isArray(xs.l)) extras = xs.l.slice(0, 10); } catch (e) {}
+  try {
+    var xs = JSON.parse(localStorage.getItem(XKEY) || 'null');
+    if (xs && xs.t && Date.now() - xs.t < 7 * 86400000 && Array.isArray(xs.l)) extras = xs.l.slice(0, 10).map(function (e) { return typeof e === 'string' ? { r: e, f: '' } : e; }).filter(function (e) { return e && e.r; });
+  } catch (e) {}
   function saveExtras() { try { localStorage.setItem(XKEY, JSON.stringify({ t: Date.now(), l: extras })); } catch (e) {} }
-  // Same item in two lists becomes one line with the quantities added.
-  function mergeAll() {
-    var by = {}, out = [];
-    [raw].concat(extras).forEach(function (r) {
-      parseItems(r).forEach(function (it) {
-        if (by[it.asin]) by[it.asin].qty = Math.min(999, by[it.asin].qty + it.qty);
-        else { by[it.asin] = { asin: it.asin, qty: it.qty }; out.push(by[it.asin]); }
+  function cleanFor(v) { return String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+  var mainFor = cleanFor(params.get('f'));
+  // Items stay separate per list, so each one can say whom it is for. The cart adds the same product up across lists.
+  var items = [];
+  function lists() { return [{ r: raw, f: mainFor }].concat(extras); }
+  function buildItems() {
+    items = [];
+    lists().forEach(function (L, li) {
+      var seen = {};
+      parseItems(L.r).forEach(function (it) {
+        var key = li ? li + ':' + it.asin : it.asin;
+        if (seen[key]) { seen[key].qty = Math.min(999, seen[key].qty + it.qty); return; }
+        seen[key] = { key: key, li: li, asin: it.asin, qty: it.qty }; items.push(seen[key]);
       });
     });
-    return out.slice(0, 80);
+    items = items.slice(0, 80);
   }
-  var items = mergeAll();
+  buildItems();
 
   var listEl = document.getElementById('list');
   // No items in this link: still open the page, so lists can be pasted in below.
   var emptyHint = '<div class="err">Paste the children\'s kit links or Amazon links in the green box below to build one combined list.</div>';
 
   var KEY = 'mgkit:' + raw;
-  var st = { opened: {}, off: {}, qty: {}, t: Date.now() };
+  var st = { opened: {}, off: {}, qty: {}, forL: {}, forI: {}, t: Date.now() };
   var KEEP_MS = 7 * 86400000; // progress is kept 7 days, then forgotten
-  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.opened && saved.t && Date.now() - saved.t < KEEP_MS) { st = saved; st.off = st.off || {}; st.qty = st.qty || {}; } } catch (e) {}
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.opened && saved.t && Date.now() - saved.t < KEEP_MS) { st = saved; st.off = st.off || {}; st.qty = st.qty || {}; st.forL = st.forL || {}; st.forI = st.forI || {}; } } catch (e) {}
   function save() { st.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 
   var info = {}; // asin -> {name, img, unit, price}
 
-  function qtyOf(it) { return st.qty[it.asin] || it.qty; }
-  function ticked() { return items.filter(function (i) { return !st.off[i.asin]; }); }
+  function qtyOf(it) { return st.qty[it.key] || it.qty; }
+  function ticked() { return items.filter(function (i) { return !st.off[i.key]; }); }
   function dp(asin) { return 'https://www.amazon.in/dp/' + asin + '?tag=' + TAG; }
+  // Whom an item is bought for: the item's own box, else the list's box, else the child's name from the link, else STEAM LAB.
+  function listFor(li) { var v = st.forL[li]; if (v === undefined) v = lists()[li].f; return cleanFor(v) || 'STEAM LAB'; }
+  function forOf(it) { var v = st.forI[it.key]; return cleanFor(v === undefined ? listFor(it.li) : v) || 'STEAM LAB'; }
+  function nameOf(it) { var d = info[it.asin] || {}; return d.name || 'Amazon product'; }
 
   function render() {
     listEl.innerHTML = items.length ? '' : emptyHint;
+    var multi = lists().filter(function (L, li) { return items.some(function (i) { return i.li === li; }); }).length > 1;
+    var lastLi = -1;
     items.forEach(function (it) {
+      if (it.li !== lastLi) {
+        lastLi = it.li;
+        var g = document.createElement('div'); g.className = 'grp';
+        var lab = document.createElement('span'); lab.textContent = (multi ? 'List ' + (it.li + 1) + ' — ' : '') + 'Bought for:';
+        var gi = document.createElement('input'); gi.maxLength = 40; gi.value = listFor(it.li); gi.title = 'Whom these items are for (change it for the whole list)';
+        gi.addEventListener('change', function () { st.forL[it.li] = gi.value; items.forEach(function (x) { if (x.li === it.li) delete st.forI[x.key]; }); save(); render(); });
+        g.appendChild(lab); g.appendChild(gi); listEl.appendChild(g);
+      }
       var d = info[it.asin] || {};
       var row = document.createElement('div');
-      row.className = 'row' + (st.opened[it.asin] ? ' done' : '') + (st.off[it.asin] ? ' off' : '');
-      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !st.off[it.asin];
+      row.className = 'row' + (st.opened[it.key] ? ' done' : '') + (st.off[it.key] ? ' off' : '');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !st.off[it.key];
       cb.title = 'Include this item';
-      cb.addEventListener('change', function () { if (cb.checked) delete st.off[it.asin]; else st.off[it.asin] = 1; save(); render(); });
+      cb.addEventListener('change', function () { if (cb.checked) delete st.off[it.key]; else st.off[it.key] = 1; save(); render(); });
       row.appendChild(cb);
       if (d.img) { var im = document.createElement('img'); im.src = d.img; im.alt = ''; im.loading = 'lazy'; row.appendChild(im); }
       else { var ph = document.createElement('div'); ph.className = 'ph'; row.appendChild(ph); }
       var t = document.createElement('div'); t.className = 't';
-      var n = document.createElement('div'); n.className = 'n'; n.textContent = d.name || ('Item ' + it.asin);
+      var n = document.createElement('div'); n.className = 'n'; n.textContent = nameOf(it);
       var m = document.createElement('div'); m.className = 'm';
       var q = qtyOf(it);
       m.textContent = (d.unit ? d.unit + ' · ' : '') + (d.price ? 'about ₹' + (d.price * q) : '');
@@ -170,52 +203,64 @@ h1{font-size:22px;margin:8px 0 4px}
       var minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−';
       var num = document.createElement('b'); num.textContent = q;
       var plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+';
-      minus.onclick = function () { st.qty[it.asin] = Math.max(1, qtyOf(it) - 1); save(); render(); };
-      plus.onclick = function () { st.qty[it.asin] = Math.min(999, qtyOf(it) + 1); save(); render(); };
+      minus.onclick = function () { st.qty[it.key] = Math.max(1, qtyOf(it) - 1); save(); render(); };
+      plus.onclick = function () { st.qty[it.key] = Math.min(999, qtyOf(it) + 1); save(); render(); };
       qb.appendChild(minus); qb.appendChild(num); qb.appendChild(plus); t.appendChild(qb);
+      var fw = document.createElement('div'); fw.className = 'forw'; fw.appendChild(document.createTextNode('For: '));
+      var fi = document.createElement('input'); fi.maxLength = 40; fi.value = forOf(it); fi.title = 'Whom this item is bought for';
+      fi.addEventListener('input', function () { st.forI[it.key] = fi.value; save(); });
+      fw.appendChild(fi); t.appendChild(fw);
       row.appendChild(t);
       var a = document.createElement('a');
       a.className = 'buy'; a.href = dp(it.asin); a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = st.opened[it.asin] ? 'Opened ✓' : 'Buy on Amazon ↗';
+      a.textContent = st.opened[it.key] ? 'Opened ✓' : 'Buy on Amazon ↗';
       // The link itself is the plain tagged Amazon link; the click only marks the row.
-      a.addEventListener('click', function () { st.opened[it.asin] = 1; save(); setTimeout(render, 50); });
+      a.addEventListener('click', function () { st.opened[it.key] = 1; save(); setTimeout(render, 50); });
       row.appendChild(a);
       listEl.appendChild(row);
     });
-    var done = items.filter(function (i) { return st.opened[i.asin]; }).length;
+    var done = items.filter(function (i) { return st.opened[i.key]; }).length;
     document.getElementById('prog').textContent = items.length ? 'Opened ' + done + ' of ' + items.length + ' items' : '';
     document.getElementById('barfill').style.width = items.length ? Math.round(done * 100 / items.length) + '%' : '0%';
     renderCart();
   }
 
+  // One line per product for the cart: the same product in two children's lists is added up.
+  function aggregate(list) {
+    var by = {}, out = [];
+    list.forEach(function (it) {
+      if (by[it.asin]) by[it.asin].qty = Math.min(999, by[it.asin].qty + qtyOf(it));
+      else { by[it.asin] = { asin: it.asin, qty: qtyOf(it) }; out.push(by[it.asin]); }
+    });
+    return out;
+  }
   // Same cart link as the Shop > My Kit button in the MiniGuru app: ASIN.n + Quantity.n (1 to 10), AssociateTag last, 10 items per link.
   function cartUrls(list) {
-    var urls = [];
-    for (var s = 0; s < list.length; s += 10) {
+    var agg = aggregate(list), urls = [];
+    for (var s = 0; s < agg.length; s += 10) {
       var ps = [];
-      list.slice(s, s + 10).forEach(function (it, i) { ps.push('ASIN.' + (i + 1) + '=' + it.asin + '&Quantity.' + (i + 1) + '=' + Math.max(1, Math.min(10, qtyOf(it)))); });
+      agg.slice(s, s + 10).forEach(function (it, i) { ps.push('ASIN.' + (i + 1) + '=' + it.asin + '&Quantity.' + (i + 1) + '=' + Math.max(1, Math.min(10, it.qty))); });
       urls.push('https://www.amazon.in/gp/aws/cart/add.html?' + ps.join('&') + '&AssociateTag=' + TAG);
     }
     return urls;
   }
+  // Short clean link for plain-text emails; the page it opens sends the person to Amazon (all items, every child).
+  function shortCart(list) { return 'https://miniguru.in/kit/cart/?i=' + aggregate(list).map(function (x) { return x.asin + '-' + x.qty; }).join('_'); }
 
   function renderCart() {
     var box = document.getElementById('cart');
     var list = ticked();
     box.innerHTML = '';
     if (!list.length) { box.innerHTML = '<p>No items ticked.</p>'; return; }
-    var big = false;
-    for (var s = 0; s < list.length; s += 10) {
-      var chunk = list.slice(s, s + 10), ps = [];
-      chunk.forEach(function (it, i) { var q = qtyOf(it); if (q > 10) big = true; ps.push('ASIN.' + (i + 1) + '=' + it.asin + '&Quantity.' + (i + 1) + '=' + Math.max(1, Math.min(10, q))); });
+    var urls = cartUrls(list), big = aggregate(list).some(function (x) { return x.qty > 10; });
+    urls.forEach(function (u, i) {
       var a = document.createElement('a');
-      a.href = 'https://www.amazon.in/gp/aws/cart/add.html?' + ps.join('&') + '&AssociateTag=' + TAG;
-      a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = '🛒 Add ticked items to Amazon cart' + (list.length > 10 ? ' (part ' + (Math.floor(s / 10) + 1) + ' of ' + Math.ceil(list.length / 10) + ')' : '');
+      a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = '🛒 Add ticked items to Amazon cart' + (urls.length > 1 ? ' (part ' + (i + 1) + ' of ' + urls.length + ')' : '');
       box.appendChild(a);
-    }
+    });
     var p = document.createElement('p');
-    p.textContent = 'Amazon opens with the ticked items already in your cart.' + (list.length > 10 ? ' Please open every part.' : '') + (big ? ' An item needed in a quantity above 10 is added as 10; change the number in the cart.' : '');
+    p.textContent = 'Amazon opens with the ticked items already in your cart.' + (urls.length > 1 ? ' Please open every part.' : '') + (big ? ' An item needed in a quantity above 10 is added as 10; change the number in the cart.' : '');
     box.appendChild(p);
   }
 
@@ -226,7 +271,7 @@ h1{font-size:22px;margin:8px 0 4px}
   };
   document.getElementById('btnagain').onclick = function () {
     if (!confirm('Clear your progress on this list and start again?')) return;
-    st = { opened: {}, off: {}, qty: {}, t: Date.now() }; save(); document.getElementById('saved').style.display = 'none'; render();
+    st = { opened: {}, off: {}, qty: {}, forL: {}, forI: {}, t: Date.now() }; save(); document.getElementById('saved').style.display = 'none'; render();
   };
 
   // Forward to purchase: only on links that MiniGuru emailed (they carry a signature s).
@@ -234,7 +279,7 @@ h1{font-size:22px;margin:8px 0 4px}
   if (SIG && !extras.length) {
     var fwd = document.getElementById('fwd'); fwd.style.display = 'block';
     var sending = false;
-    ['fname', 'fto', 'fcc'].forEach(function (id) { try { document.getElementById(id).value = localStorage.getItem('mgkitf:' + id) || ''; } catch (e) {} });
+    ['fname', 'frole', 'forg', 'fto', 'fcc'].forEach(function (id) { try { document.getElementById(id).value = localStorage.getItem('mgkitf:' + id) || ''; } catch (e) {} });
     document.getElementById('fsend').onclick = function () {
       if (sending) return;
       var msg = document.getElementById('fmsg'), btn = this;
@@ -244,14 +289,14 @@ h1{font-size:22px;margin:8px 0 4px}
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { msg.className = 'fmsg bad'; msg.textContent = 'Please enter the purchase department email.'; return; }
       if (!list.length) { msg.className = 'fmsg bad'; msg.textContent = 'Please tick at least one item.'; return; }
       sending = true; btn.disabled = true; msg.textContent = 'Sending…';
-      ['fname', 'fto', 'fcc'].forEach(function (id) { try { localStorage.setItem('mgkitf:' + id, document.getElementById(id).value); } catch (e) {} });
+      ['fname', 'frole', 'forg', 'fto', 'fcc'].forEach(function (id) { try { localStorage.setItem('mgkitf:' + id, document.getElementById(id).value); } catch (e) {} });
       var cc = document.getElementById('fcc').value.trim();
       fetch(API + '/shop/forward-kit', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           i: raw, s: SIG, to: to, ccEmails: cc ? [cc] : [],
-          approverName: document.getElementById('fname').value.trim(), note: document.getElementById('fnote').value.trim(),
-          items: list.map(function (it) { return { asin: it.asin, qty: qtyOf(it) }; })
+          approverName: document.getElementById('fname').value.trim(), role: document.getElementById('frole').value.trim(), org: document.getElementById('forg').value.trim(), note: document.getElementById('fnote').value.trim(),
+          items: list.map(function (it) { return { asin: it.asin, qty: qtyOf(it), forWho: forOf(it) }; })
         })
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
@@ -264,30 +309,61 @@ h1{font-size:22px;margin:8px 0 4px}
 
   // ---- Send from my own email ----
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function ownFields() { return { to: document.getElementById('oto').value.trim(), cc: document.getElementById('occ').value.trim(), name: document.getElementById('oname').value.trim(), note: document.getElementById('onote').value.trim() }; }
-  function lineFor(it) { var d = info[it.asin] || {}; var q = qtyOf(it); return (d.name || ('Item ' + it.asin)) + ' x ' + q + (d.price ? ' (about Rs ' + Math.round(d.price * q) + ')' : ''); }
-  function subjectLine(n) { return 'Approved purchase request - MiniGuru (' + n + ' item' + (n > 1 ? 's' : '') + ')'; }
-  function totalOf(list) { var t = 0; list.forEach(function (it) { var d = info[it.asin] || {}; if (d.price) t += d.price * qtyOf(it); }); return Math.round(t); }
+  function ownFields() { var g = function (id) { return document.getElementById(id).value.trim(); }; return { to: g('oto'), cc: g('occ'), name: g('oname'), pn: g('opn'), mode: document.getElementById('ocart').value, role: g('orole'), org: g('oorg'), auth: g('oauth'), note: g('onote') }; }
+  function lineFor(it) { return nameOf(it) + ' x ' + qtyOf(it); }
+  // Items grouped by whom they are bought for, in the order they first appear.
+  function groupsOf(list) {
+    var g = [], idx = {};
+    list.forEach(function (it) { var w = forOf(it), k = w.toLowerCase(); if (idx[k] === undefined) { idx[k] = g.length; g.push({ who: w, items: [] }); } g[idx[k]].items.push(it); });
+    return g;
+  }
+  function whoNames(list) { return groupsOf(list).map(function (g) { return g.who; }); }
+  function joinNames(a) { return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function subjectLine(n, f, list) {
+    var w = whoNames(list || []).filter(function (x) { return x.toLowerCase() !== 'steam lab'; });
+    return 'Approved purchase request' + (w.length ? ' - ' + joinNames(w) : '') + ' - STEAM project materials (' + n + ' item' + (n > 1 ? 's' : '') + ')' + (f && f.org ? ' - ' + f.org : '');
+  }
+  function introLine(f, list) {
+    var ns = whoNames(list), one = ns.length === 1;
+    return joinNames(ns) + (one ? ' needs' : ' need') + ' the following items for their STEAM project' + (one ? '' : 's') + ' on MiniGuru. '
+      + (f.cc ? 'This email is marked to ' + f.cc + ' for information. ' : '')
+      + (f.auth ? 'I have reviewed the list with ' + f.auth + ', and ' : 'I have reviewed the list and ') + 'I approve the purchase.';
+  }
+  function dearLine(f) { return 'Dear ' + (f.pn || 'Purchase Team') + ','; }
   function buildText(list, f) {
-    var L = ['Hello,', '', 'Please purchase the approved items below.'];
+    var L = [dearLine(f), '', introLine(f, list)];
     if (f.note) L.push('', f.note);
-    L.push('');
-    list.forEach(function (it, i) { L.push((i + 1) + '. ' + lineFor(it)); });
-    var t = totalOf(list); if (t) L.push('', 'Approximate total: Rs ' + t + ' (estimate; please check the price on Amazon)');
-    var urls = cartUrls(list);
-    L.push('', urls.length > 1 ? 'Add to Amazon cart (open every part):' : 'Add all to Amazon cart:');
-    urls.forEach(function (u, i) { L.push((urls.length > 1 ? 'Part ' + (i + 1) + ': ' : '') + u); });
-    L.push('', 'Approved by: ' + (f.name || ''), '', 'Sent with MiniGuru (miniguru.in)');
+    var gs = groupsOf(list), n = 0, each = f.mode === 'each' && gs.length > 1;
+    L.push('', 'ITEMS APPROVED FOR PURCHASE');
+    gs.forEach(function (g) {
+      L.push('', 'For: ' + g.who);
+      g.items.forEach(function (it) { n++; L.push(' ' + n + '. ' + lineFor(it), '    ' + dp(it.asin)); });
+      if (each) L.push('    Add ' + g.who + "'s items to Amazon cart: " + shortCart(g.items));
+    });
+    if (!each) { L.push('', 'Add ALL the items above to the Amazon cart in one step:', shortCart(list)); if (cartUrls(list).length > 1) L.push('(Amazon takes 10 items per cart, so that page shows each part. Please open every part.)'); }
+    L.push('', 'Kindly let me know once the order is placed, or if any item is not available.', '', 'Regards,', f.name || '');
+    if (f.role || f.org) L.push([f.role, f.org].filter(Boolean).join(', '));
+    if (f.auth) L.push('Approved by: ' + f.auth);
+    L.push('', 'Prepared with MiniGuru (miniguru.in)');
     return L.join('\n');
   }
+  function cartBtn(u, label) { return '<p style="margin:8px 0"><a href="' + u + '" style="background:#FF9900;color:#fff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:20px;display:inline-block">&#128722; ' + esc(label) + '</a></p>'; }
   function buildHtml(list, f) {
-    var h = '<div style="font-family:Arial,sans-serif;font-size:14px"><p>Hello,</p><p>Please purchase the approved items below.</p>';
+    var h = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5"><p>' + esc(dearLine(f)) + '</p><p>' + esc(introLine(f, list)) + '</p>';
     if (f.note) h += '<p>' + esc(f.note) + '</p>';
-    h += '<ol>'; list.forEach(function (it) { h += '<li>' + esc(lineFor(it)) + '</li>'; }); h += '</ol>';
-    var t = totalOf(list); if (t) h += '<p>Approximate total: Rs ' + t + ' <span style="color:#888">(estimate; please check the price on Amazon)</span></p>';
-    var urls = cartUrls(list);
-    urls.forEach(function (u, i) { h += '<p><a href="' + u + '" style="background:#FF9900;color:#fff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:20px;display:inline-block">&#128722; Add all to Amazon cart' + (urls.length > 1 ? ' (part ' + (i + 1) + ' of ' + urls.length + ')' : '') + '</a></p>'; });
-    h += '<p>Approved by: ' + esc(f.name || '') + '</p><p style="color:#888;font-size:12px">Sent with MiniGuru (miniguru.in)</p></div>';
+    h += '<p style="font-weight:bold;margin-bottom:4px">Items approved for purchase</p>';
+    var gs = groupsOf(list), n = 0, each = f.mode === 'each' && gs.length > 1;
+    gs.forEach(function (g) {
+      h += '<p style="margin:12px 0 2px"><b>For: ' + esc(g.who) + '</b></p><table style="border-collapse:collapse;font-size:14px">';
+      g.items.forEach(function (it) {
+        n++;
+        h += '<tr><td style="padding:3px 8px 3px 0;vertical-align:top">' + n + '.</td><td style="padding:3px 8px 3px 0"><a href="' + dp(it.asin) + '">' + esc(nameOf(it)) + '</a></td><td style="padding:3px 8px;white-space:nowrap">x ' + qtyOf(it) + '</td></tr>';
+      });
+      h += '</table>';
+      if (each) { var us = cartUrls(g.items); us.forEach(function (u, i) { h += cartBtn(u, 'Add ' + g.who + "'s items to Amazon cart" + (us.length > 1 ? ' (part ' + (i + 1) + ' of ' + us.length + ')' : '')); }); }
+    });
+    if (!each) { var urls = cartUrls(list); urls.forEach(function (u, i) { h += cartBtn(u, 'Add all to Amazon cart' + (urls.length > 1 ? ' (part ' + (i + 1) + ' of ' + urls.length + ')' : '')); }); if (urls.length > 1) h += '<p style="color:#B45309">Amazon takes 10 items per cart, so please open every part.</p>'; }
+    h += '<p>Kindly let me know once the order is placed, or if any item is not available.</p><p>Regards,<br><b>' + esc(f.name || '') + '</b>' + ((f.role || f.org) ? '<br>' + esc([f.role, f.org].filter(Boolean).join(', ')) : '') + (f.auth ? '<br>Approved by: ' + esc(f.auth) : '') + '</p><p style="color:#888;font-size:12px">Prepared with MiniGuru (miniguru.in)</p></div>';
     return h;
   }
   function ownCheck(needTo) {
@@ -296,31 +372,15 @@ h1{font-size:22px;margin:8px 0 4px}
     if (!list.length) { m.textContent = 'Please tick at least one item.'; return null; }
     if (needTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.to)) { m.textContent = 'Please enter the purchase department email.'; return null; }
     if (f.cc && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.cc)) { m.textContent = 'The head / office email does not look right.'; return null; }
-    ['oto', 'occ', 'oname'].forEach(function (id) { try { localStorage.setItem('mgkito:' + id, document.getElementById(id).value); } catch (e) {} });
+    ['oto', 'occ', 'oname', 'opn', 'orole', 'oorg', 'oauth'].forEach(function (id) { try { localStorage.setItem('mgkito:' + id, document.getElementById(id).value); } catch (e) {} });
     m.className = 'fmsg'; m.textContent = '';
     return { f: f, list: list };
   }
-  ['oto', 'occ', 'oname'].forEach(function (id) { try { document.getElementById(id).value = localStorage.getItem('mgkito:' + id) || ''; } catch (e) {} });
-  document.getElementById('omail').onclick = function () {
-    var c = ownCheck(true); if (!c) return;
-    var u = 'mailto:' + encodeURIComponent(c.f.to) + '?subject=' + encodeURIComponent(subjectLine(c.list.length)) + (c.f.cc ? '&cc=' + encodeURIComponent(c.f.cc) : '') + '&body=' + encodeURIComponent(buildText(c.list, c.f));
-    var m = document.getElementById('omsg');
-    if (u.length > 6500) { m.className = 'fmsg bad'; m.textContent = 'This list is too long for the email app button. Please use "Copy email" and paste it into a new email.'; return; }
-    location.href = u;
-    m.className = 'fmsg ok'; m.textContent = 'Your email app should open with the email ready. Check it and press Send.';
-  };
-  document.getElementById('ogmail').onclick = function () {
-    var c = ownCheck(true); if (!c) return;
-    var u = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(c.f.to) + (c.f.cc ? '&cc=' + encodeURIComponent(c.f.cc) : '') + '&su=' + encodeURIComponent(subjectLine(c.list.length)) + '&body=' + encodeURIComponent(buildText(c.list, c.f));
-    var m = document.getElementById('omsg');
-    if (u.length > 7500) { m.className = 'fmsg bad'; m.textContent = 'This list is too long for the Gmail button. Please use "Copy email" and paste it into a new email.'; return; }
-    window.open(u, '_blank', 'noopener');
-    m.className = 'fmsg ok'; m.textContent = 'Gmail opened in a new tab with the email ready. Check it and press Send.';
-  };
+  ['oto', 'occ', 'oname', 'opn', 'orole', 'oorg', 'oauth'].forEach(function (id) { try { document.getElementById(id).value = localStorage.getItem('mgkito:' + id) || ''; } catch (e) {} });
   document.getElementById('ocopy').onclick = function () {
     var c = ownCheck(false); if (!c) return;
     var m = document.getElementById('omsg'), txt = buildText(c.list, c.f), html = buildHtml(c.list, c.f);
-    var head = 'To: ' + (c.f.to || '') + (c.f.cc ? '\nCc: ' + c.f.cc : '') + '\nSubject: ' + subjectLine(c.list.length) + '\n\n';
+    var head = 'To: ' + (c.f.to || '') + (c.f.cc ? '\nCc: ' + c.f.cc : '') + '\nSubject: ' + subjectLine(c.list.length, c.f, c.list) + '\n\n';
     function done() { m.className = 'fmsg ok'; m.textContent = 'Copied. Open a new email from your own account, paste it, add the purchase and head addresses, and send.'; }
     function plain() { try { navigator.clipboard.writeText(txt).then(done, function () { m.className = 'fmsg bad'; m.textContent = 'Could not copy. Please select the text below and copy it.'; showBox(head + txt); }); } catch (e) { showBox(head + txt); } }
     try {
@@ -335,8 +395,8 @@ h1{font-size:22px;margin:8px 0 4px}
   function xrefresh() {
     document.getElementById('xclear').style.display = extras.length ? 'inline-block' : 'none';
     var m = document.getElementById('xmsg');
-    if (extras.length) { m.className = 'fmsg ok'; m.textContent = (parseItems(raw).length ? 'Combined: this list + ' + extras.length + ' more list' : 'Combined from ' + extras.length + ' list') + (extras.length > 1 ? 's' : '') + ' (' + items.length + ' items). The MiniGuru approval form is hidden for combined lists, so send from your own email below.'; }
-    var f = document.getElementById('fwd'); if (f && extras.length) f.style.display = 'none';
+    if (extras.length) { m.className = 'fmsg ok'; m.textContent = (parseItems(raw).length ? 'Combined: this list + ' + extras.length + ' more list' : 'Combined from ' + extras.length + ' list') + (extras.length > 1 ? 's' : '') + ' (' + items.length + ' items, each marked for whom). The MiniGuru approval form is hidden for combined lists, so send from your own email below.'; }
+    var fw = document.getElementById('fwd'); if (fw && extras.length) fw.style.display = 'none';
   }
   // A pasted link -> "ASIN-qty_ASIN-qty". Works for MiniGuru kit links and for Amazon cart or product links.
   function rawFromLink(v) {
@@ -350,17 +410,29 @@ h1{font-size:22px;margin:8px 0 4px}
     return m ? m[1].toUpperCase() + '-1' : '';
   }
   document.getElementById('xadd').onclick = function () {
-    var m = document.getElementById('xmsg'), toks = document.getElementById('xlink').value.split(/\s+/).filter(Boolean);
-    var added = 0, bad = 0, dup = 0, shortLink = 0;
-    toks.forEach(function (t) {
-      if (/^https?:\/\/(amzn\.to|a\.co|amzn\.in)\//i.test(t)) { shortLink++; return; }
+    var m = document.getElementById('xmsg'), text = document.getElementById('xlink').value;
+    var added = 0, bad = 0, dup = 0, shortLink = 0, found = [];
+    // Works on whole pasted emails: web addresses are picked out; "<name> needs materials" just before one names the child.
+    // An email holds the kit link, the cart link(s) and one link per item: use only the best kind present, so nothing is counted twice.
+    var re = /https?:\/\/[^\s<>"')\]]+/gi, mm;
+    while ((mm = re.exec(text))) {
+      var t = mm[0].replace(/[.,;:!?]+$/, '');
+      if (/^https?:\/\/(amzn\.to|a\.co|amzn\.in)\//i.test(t)) { shortLink++; continue; }
       var r = rawFromLink(t).slice(0, 2000);
-      if (!parseItems(r).length) { bad++; return; }
-      if (r === raw || extras.indexOf(r) !== -1) { dup++; return; }
+      if (!parseItems(r).length) { if (/miniguru\.in\/kit|amazon\.in\/gp\/aws\/cart/i.test(t)) bad++; continue; }
+      var kind = /miniguru\.in\/kit/i.test(t) ? 1 : (/aws\/cart/i.test(t) ? 2 : 3);
+      var before = text.slice(Math.max(0, mm.index - 600), mm.index), nm = '', hit = before.match(/([A-Za-z][A-Za-z .'-]{0,38}?) needs materials/g);
+      if (hit) nm = cleanFor(hit[hit.length - 1].replace(/ needs materials$/, '').split(/\n/).pop()).split(' ')[0];
+      var fnm = nm; try { fnm = cleanFor(new URL(t).searchParams.get('f')) || nm; } catch (e) {}
+      found.push({ r: r, f: fnm, kind: kind });
+    }
+    var best = found.reduce(function (k, x) { return Math.min(k, x.kind); }, 9);
+    found.filter(function (x) { return x.kind === best; }).forEach(function (x) {
+      if (lists().some(function (L) { return L.r === x.r; })) { dup++; return; }
       if (extras.length >= 9) { bad++; return; }
-      extras.push(r); added++;
+      extras.push({ r: x.r, f: x.f }); added++;
     });
-    if (added) { saveExtras(); items = mergeAll(); document.getElementById('xlink').value = ''; render(); xrefresh(); fetchInfo(); }
+    if (added) { saveExtras(); buildItems(); document.getElementById('xlink').value = ''; render(); xrefresh(); fetchInfo(); }
     var note = [];
     if (added) note.push(added + ' list' + (added > 1 ? 's' : '') + ' added');
     if (dup) note.push(dup + ' already added');
@@ -370,7 +442,7 @@ h1{font-size:22px;margin:8px 0 4px}
     else if (note.length > 1) { m.textContent += ' (' + note.join('; ') + ')'; }
   };
   document.getElementById('xclear').onclick = function () {
-    extras = []; saveExtras(); items = mergeAll(); render();
+    extras = []; saveExtras(); buildItems(); render();
     var m = document.getElementById('xmsg'); m.className = 'fmsg'; m.textContent = 'Added lists removed.';
     document.getElementById('xclear').style.display = 'none';
     var f = document.getElementById('fwd'); if (SIG && f) f.style.display = 'block';
