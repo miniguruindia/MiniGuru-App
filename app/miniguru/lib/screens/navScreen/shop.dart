@@ -1064,7 +1064,7 @@ class _ShopState extends State<Shop>
                         .split(RegExp(r'[\s,;]+'))
                         .where((e) => e.contains('@'))
                         .toList(),
-                    'childName':   'Your child',
+                    'childName':   SessionState.activeChildName ?? 'Your child',
                     if (showSchoolFields && headCtrl.text.trim().isNotEmpty) 'recipientName': headCtrl.text.trim(),
                     'items':       items,
                     'cartUrl':     _buildCartUrl(),

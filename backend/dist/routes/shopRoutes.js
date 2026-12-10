@@ -145,6 +145,18 @@ function cartButtons(lines, school) {
 }
 // "Your kit" page: every item turns green once opened, so nothing is missed or opened twice.
 // Only ASIN and quantity travel in the link; names and pictures load on the page from the public list.
+// Child's name for emails. The app used to send the placeholder "Your child"; treat placeholders as "no name".
+function cleanChildName(v) {
+    const n = String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return /^(your child|a miniguru viewer|child|student|kid)$/i.test(n) ? '' : n;
+}
+// "10 Dec, 6:54 pm" in Indian time. A different time in every subject keeps each email as its own message, so older ones are not hidden in a thread.
+function stampIST() {
+    const d = new Date(Date.now() + 330 * 60000);
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+    const h = d.getUTCHours(), m = d.getUTCMinutes();
+    return d.getUTCDate() + ' ' + mon + ', ' + (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'am' : 'pm');
+}
 function kitPageUrl(lines, forName) {
     const merged = new Map();
     for (const l of lines) {
@@ -179,9 +191,19 @@ function cartNote(itemCount, parts) {
 }
 router.post('/send-to-parent', authMiddleware_1.authenticateTokenOptional, async (req, res) => {
     try {
-        const { childName, parentEmail, projectTitle, items } = req.body;
+        const { childName: childNameIn, parentEmail, projectTitle, items } = req.body;
         if (!parentEmail || !items || items.length === 0) {
             return res.status(400).json({ error: 'parentEmail and items are required' });
+        }
+        // The child's name: what the app sent, else the name on the logged-in account (never for teacher / school accounts).
+        let childName = cleanChildName(childNameIn);
+        if (!childName && req.user?.userId) {
+            try {
+                const cu = await prismaClient_1.default.user.findUnique({ where: { id: req.user.userId }, select: { name: true, isMentor: true } });
+                if (cu && !cu.isMentor)
+                    childName = cleanChildName(cu.name);
+            }
+            catch (_) { /* name is optional */ }
         }
         const ccList = parseCc(req.body.ccEmails, String(parentEmail));
         // School / T-LAB facilitator accounts send an official purchase request instead of a
@@ -278,13 +300,14 @@ Sent through MiniGuru &middot; MiniGuru Innovation Pvt Ltd, Ujjain, Madhya Prade
 <a href="https://miniguru.in" style="color:#999">miniguru.in</a> &middot; <a href="mailto:connect@miniguru.in" style="color:#999">connect@miniguru.in</a></div>
 </div></body></html>`;
         const html = schoolMode ? schoolHtml : childHtml;
+        const forNames = Array.from(new Set(items.map((i) => String(i.forWho || '').trim().slice(0, 30)).filter(Boolean))).slice(0, 3);
         await (0, emailService_1.sendEmail)({
             to: String(parentEmail).trim(),
             ...(ccList.length ? { cc: ccList } : {}),
             ...(adminBcc(String(parentEmail), ccList).length ? { bcc: adminBcc(String(parentEmail), ccList) } : {}),
-            subject: schoolMode
-                ? `Purchase request of STEAM items${schoolName ? ' - ' + schoolName : ''}`.slice(0, 150)
-                : `Materials list for ${String(childName || 'your child').slice(0, 60)}'s STEAM project`,
+            subject: (schoolMode
+                ? `Purchase request${schoolName ? ' - ' + schoolName : ''}${forNames.length ? ' - for ' + forNames.join(', ') : ''} (${items.length} items) - ${stampIST()}`
+                : `${childName ? childName + ' needs materials' : 'Materials list'}: ${String(projectTitle || (items[0] && items[0].name) || 'STEAM project').slice(0, 50)} (${items.length} items) - ${stampIST()}`).slice(0, 150),
             html,
             fromOverride: emailService_1.OFFICIAL_FROM, // now the same connect@ address as all other mail
             kind: schoolMode ? 'purchase-request' : 'kit-to-parent',
@@ -410,8 +433,8 @@ ${kitButton(kitPageUrl(asinList.map(([a, q]) => ({ asin: a, qty: q }))), isSchoo
             ...(ccList.length ? { cc: ccList } : {}),
             ...(adminBcc(email, ccList).length ? { bcc: adminBcc(email, ccList) } : {}),
             subject: (isSchool
-                ? `Purchase request${senderName ? ' from ' + senderName : ''}: ${listTitle}`
-                : `Materials list: ${listTitle}`).slice(0, 150),
+                ? `Purchase request${senderName ? ' from ' + senderName : ''}: ${listTitle} (${clean.length} items) - ${stampIST()}`
+                : `Materials list${senderName ? ' from ' + senderName : ''}: ${listTitle} (${clean.length} items) - ${stampIST()}`).slice(0, 150),
             html,
             fromOverride: emailService_1.OFFICIAL_FROM,
             kind: 'materials-list',

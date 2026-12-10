@@ -767,7 +767,7 @@ class _AddDraftScreenState extends State<AddDraftScreen>
                   headers: {'Content-Type': 'application/json'},
                   body: jsonEncode({
                     'parentEmail': email,
-                    'childName':   'Your child',
+                    'childName':   SessionState.activeChildName ?? 'Your child',
                     'items':       items,
                     'cartUrl':     '',
                   }),
