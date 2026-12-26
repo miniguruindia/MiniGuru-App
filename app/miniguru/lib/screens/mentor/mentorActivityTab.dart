@@ -1278,6 +1278,7 @@ class _MentorActivityTabState extends State<MentorActivityTab> {
               project: project,
               backgroundColor: const Color(0xFF0A6CFF),
               user: _user!,
+              canReplaceStudentVideo: true,
             )),
       ),
       child: Container(

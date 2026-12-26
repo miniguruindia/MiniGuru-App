@@ -19,12 +19,15 @@ class ProjectDetailsScreen extends StatefulWidget {
   final Project project;
   final Color backgroundColor;
   final User user;
+  // True only when a school / mentor opens one of their own students' projects.
+  final bool canReplaceStudentVideo;
 
   const ProjectDetailsScreen(
       {super.key,
       required this.project,
       required this.backgroundColor,
-      required this.user});
+      required this.user,
+      this.canReplaceStudentVideo = false});
 
   @override
   State<ProjectDetailsScreen> createState() => _ProjectDetailsScreenState();
@@ -131,12 +134,10 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   // screen with a mentor's own account already only lists that mentor's
   // own students (access control already happened one screen earlier).
   bool get _canManage => widget.user.id == widget.project.userId || widget.user.isMentor;
-  // Replace Video only actually works for the real, literal owner — a
-  // mentor viewing without an active PIN session as this specific child
-  // would tap it and just hit a backend ownership error (by design, see
-  // updateProject's ownership check), so keep the button itself narrower
-  // than the status/reason visibility above rather than offer a dead end.
-  bool get _isRealOwner => widget.user.id == widget.project.userId;
+  // Replace Video: the owner, or a school / mentor who opened this from
+  // their own students' list (the server checks the link again).
+  bool get _canReplaceVideo =>
+      widget.user.id == widget.project.userId || widget.canReplaceStudentVideo;
   bool _replacingVideo = false;
 
   // ── Replace Video (Sept 2026) ───────────────────────────────────────
@@ -640,7 +641,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                                 style: bodyTextStyle.copyWith(
                                     color: status.color, fontWeight: FontWeight.w700)),
                           ),
-                          if (_isRealOwner)
+                          if (_canReplaceVideo)
                             OutlinedButton.icon(
                               onPressed: _replacingVideo ? null : _pickAndReplaceVideo,
                               icon: _replacingVideo

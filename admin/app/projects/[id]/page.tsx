@@ -344,9 +344,8 @@ export default function ProjectDetailPage() {
             )
           })()}
           <p className="text-xs text-gray-500">
-            Replacing the video uploads a new one to YouTube, matches the project's current public/
-            unlisted state, and deletes the old YouTube video. This does not re-trigger AI review or
-            change the approval status — it's a direct correction, not a new submission.
+            Replacing the video uploads a new one to YouTube and deletes the old YouTube video. The
+            project goes back to Pending, so approve it again after saving.
           </p>
           <input ref={fileInputRef} type="file" accept="video/*" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) handleVideoFileSelected(f) }} />

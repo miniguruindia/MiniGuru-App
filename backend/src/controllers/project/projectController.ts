@@ -561,6 +561,22 @@ export const updateProject = async (req: Request, res: Response) => {
     ? publicUrlFor(thumbnailStoragePath)
     : undefined;
 
+  // A school / mentor / parent may replace the video (and nothing else) on
+  // their own linked student's project, without opening a PIN session.
+  const videoOnly = !!videoStoragePath && Object.keys(req.body).every((k) => k === "videoStoragePath");
+  if (videoOnly && !req.subject?.isChild) {
+    const target = await prisma.project
+      .findUnique({ where: { id }, select: { userId: true } })
+      .catch(() => null);
+    if (target && target.userId !== userId) {
+      const myStudent = await prisma.childProfile.findFirst({
+        where: { guardianId: userId, linkedUserId: target.userId, isActive: true },
+        select: { id: true },
+      });
+      if (myStudent) ownerUserId = target.userId;
+    }
+  }
+
   // ── Video replacement (Sept 2026) ───────────────────────────────────
   // Product decision: replacing the video on ANY project — regardless of
   // its current status — always resets it to 'pending' with a fresh AI
