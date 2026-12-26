@@ -53,6 +53,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _checkMyStudent();
     // BUGFIX: this used to assign the decode result directly into a
     // non-nullable `late List<dynamic>` field with no error handling. If a
     // project had no materials selected (a real, common case — not every
@@ -137,7 +138,20 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   // Replace Video: the owner, or a school / mentor who opened this from
   // their own students' list (the server checks the link again).
   bool get _canReplaceVideo =>
-      widget.user.id == widget.project.userId || widget.canReplaceStudentVideo;
+      widget.user.id == widget.project.userId ||
+      widget.canReplaceStudentVideo ||
+      _isMyStudent;
+  bool _isMyStudent = false;
+
+  // A school may open a student's project from Home or Library too, not only
+  // from its students' list, so check the link here.
+  Future<void> _checkMyStudent() async {
+    if (!widget.user.isMentor || widget.user.id == widget.project.userId) return;
+    final children = await _miniguruApi.getMentorChildren();
+    if (mounted && children.any((c) => c.linkedUserId == widget.project.userId)) {
+      setState(() => _isMyStudent = true);
+    }
+  }
   bool _replacingVideo = false;
 
   // ── Replace Video (Sept 2026) ───────────────────────────────────────
