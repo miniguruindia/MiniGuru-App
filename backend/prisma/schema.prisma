@@ -464,6 +464,8 @@ type ProjectMaterial {
   productId String  @db.ObjectId
   name      String?
   quantity  Int
+  // Set only for a material the child wrote themselves (10 to 50 Goins each).
+  customGoins Int?
 }
 
 // In-app notifications — used to REPLACE email for anything that isn't a

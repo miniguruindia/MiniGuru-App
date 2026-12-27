@@ -7,6 +7,7 @@ interface ProjectMaterial {
   productId: string;
   quantity: number;
   name?: string;
+  customGoins?: number;
 }
 
 class ProjectService {
@@ -156,9 +157,24 @@ class ProjectService {
       if (!category) throw new NotFoundError("Category not found");
     }
 
-    const enrichedMaterials = materials
-      ? await this.addNameToMaterials(materials)
-      : undefined;
+    // On an edit, a self-written item keeps the name and Goins it was saved with.
+    // Values sent by the caller are ignored.
+    let enrichedMaterials: ProjectMaterial[] | undefined;
+    if (materials) {
+      const current: any = await prisma.project.findUnique({ where: { id }, select: { materials: true } });
+      const own = new Map<string, any>(
+        ((current?.materials || []) as any[]).filter((m) => m.customGoins).map((m) => [m.productId, m])
+      );
+      const named = await this.addNameToMaterials(
+        (materials as ProjectMaterial[]).map((m) => ({ productId: m.productId, quantity: m.quantity }))
+      );
+      enrichedMaterials = named.map((m) => {
+        const kept = own.get(m.productId);
+        return kept
+          ? { ...m, name: kept.name, customGoins: kept.customGoins, quantity: Math.min(10, m.quantity) }
+          : m;
+      });
+    }
 
     // BUGFIX (Sept 2026): this used to filter only by `id` — ANY
     // authenticated user could edit ANY other user's project by guessing
@@ -260,7 +276,8 @@ class ProjectService {
     return materials.map((material) => ({
       productId: material.productId, // field name kept for schema compatibility
       quantity: material.quantity,
-      name: nameMap.get(material.productId),
+      name: material.customGoins ? material.name : nameMap.get(material.productId),
+      ...(material.customGoins ? { customGoins: material.customGoins } : {}),
     }));
   }
 

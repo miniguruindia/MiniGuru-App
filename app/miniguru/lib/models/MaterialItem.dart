@@ -5,6 +5,8 @@
 // CHANGE from original: added json['goinsPrice'] to fromJson fallback chain
 // Everything else is identical to the existing file.
 
+import 'dart:convert';
+
 class MaterialItem {
   final String id;
   final String name;
@@ -31,6 +33,30 @@ class MaterialItem {
     this.isAvailable = true,
     this.variantOf,
   });
+
+  // A material the child typed themselves. Name and Goins travel inside the id,
+  // so drafts and uploads carry it without any other change.
+  factory MaterialItem.custom(String name, int goins) => MaterialItem(
+        id: 'custom_${goins}_${base64Url.encode(utf8.encode(name))}',
+        name: name,
+        categoryId: 'custom',
+        categoryName: 'My own',
+        goinsPerUnit: goins,
+        unit: 'piece',
+        icon: '✏️',
+      );
+
+  static MaterialItem? fromCustomId(String id) {
+    final m = RegExp(r'^custom_(\d+)_(.+)$').firstMatch(id);
+    if (m == null) return null;
+    try {
+      return MaterialItem.custom(utf8.decode(base64Url.decode(m.group(2)!)), int.parse(m.group(1)!));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get isCustom => id.startsWith('custom_');
 
   factory MaterialItem.fromJson(Map<String, dynamic> json) {
     return MaterialItem(

@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { normalizeMaterials, PickedLine } from "../../utils/projectMaterials";
 import { sketchFields, dropSketchIfUnused } from '../../services/sketchStore';
 import fs from "fs";
 import prisma from "../../utils/prismaClient";
@@ -174,7 +175,7 @@ const createProjectInner = async (req: Request, res: Response) => {
     }
   }
 
-  let parsedMaterials: { id: string; quantity: number }[] = [];
+  let parsedMaterials: PickedLine[] = [];
   try {
     if (typeof materials === "string") {
       parsedMaterials = JSON.parse(materials);
@@ -190,6 +191,9 @@ const createProjectInner = async (req: Request, res: Response) => {
     logger.error(error as Error);
     return res.status(400).json({ error: "Invalid materials format" });
   }
+  // The app sends productId; the lines below used to read m.id, so nothing was
+  // ever charged. normalizeMaterials accepts both and handles self-written items.
+  parsedMaterials = normalizeMaterials(parsedMaterials);
 
   // ── Video arrives via Firebase Storage now, not the request body ─────
   // Cloud Run enforces a hard, non-configurable 32MB limit on incoming
@@ -250,7 +254,7 @@ const createProjectInner = async (req: Request, res: Response) => {
   let materialLines: string[] = [];
   if (parsedMaterials.length > 0) {
     try {
-      const materialIds = parsedMaterials.map((m) => m.id);
+      const materialIds = parsedMaterials.map((m) => m.productId);
       const materialRecords = await prisma.material.findMany({
         where: { id: { in: materialIds } },
         select: { id: true, name: true },
@@ -258,7 +262,7 @@ const createProjectInner = async (req: Request, res: Response) => {
       const nameMap = new Map(materialRecords.map((m) => [m.id, m.name]));
       const lines = parsedMaterials
         .map((m) => {
-          const name = nameMap.get(m.id);
+          const name = m.name || nameMap.get(m.productId);
           if (!name) return null; // skip anything we can't resolve a name for
           return `• ${name}${m.quantity > 1 ? ` x${m.quantity}` : ""}`;
         })
@@ -371,14 +375,14 @@ const createProjectInner = async (req: Request, res: Response) => {
     // negative (debt) until they earn it back."
     if (parsedMaterials.length > 0) {
       try {
-        const materialIds = parsedMaterials.map((m) => m.id);
+        const materialIds = parsedMaterials.map((m) => m.productId);
         const materialRecords = await prisma.material.findMany({
           where: { id: { in: materialIds } },
           select: { id: true, goinsPrice: true },
         });
         const priceMap = new Map(materialRecords.map((m) => [m.id, m.goinsPrice]));
         const totalCost = parsedMaterials.reduce(
-          (sum, m) => sum + (priceMap.get(m.id) ?? 0) * m.quantity,
+          (sum, m) => sum + Number(m.customGoins ?? priceMap.get(m.productId) ?? 0) * m.quantity,
           0
         );
 
@@ -1000,7 +1004,7 @@ export const getProjectById = async (req: Request, res: Response) => {
             recs.map((r: any) => [String(r.id), Number(r.goinsPrice) || 0] as [string, number])
           );
           goinsSpent = mats.reduce(
-            (s: number, m: any) => s + (price.get(String(m.productId)) || 0) * (Number(m.quantity) || 0),
+            (s: number, m: any) => s + (m.customGoins ?? price.get(String(m.productId)) ?? 0) * (Number(m.quantity) || 0),
             0
           );
         } else {

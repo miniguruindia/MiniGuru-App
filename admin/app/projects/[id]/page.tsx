@@ -21,7 +21,7 @@ import {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ''
 
 interface Collaborator { userId: string; name: string }
-interface MaterialLine { productId: string; name: string | null; quantity: number }
+interface MaterialLine { productId: string; name: string | null; quantity: number; customGoins?: number | null }
 interface ProjectData {
   id: string
   title: string
@@ -268,7 +268,10 @@ export default function ProjectDetailPage() {
             {materials.length === 0 && <p className="text-xs text-gray-400">No materials.</p>}
             {materials.map((m) => (
               <div key={m.productId} className="flex items-center gap-2 text-sm">
-                <span className="flex-1">{m.name || m.productId}</span>
+                <span className="flex-1">
+                  {m.name || m.productId}
+                  {m.customGoins ? <span className="ml-1 text-xs text-amber-600">(written by child · {m.customGoins} Goins)</span> : null}
+                </span>
                 <input type="number" min={1} value={m.quantity}
                   onChange={(e) => setMaterialQty(m.productId, parseInt(e.target.value) || 1)}
                   className="w-16 border border-gray-200 rounded-lg px-2 py-1 text-xs" />

@@ -103,9 +103,20 @@ class ProjectService {
             if (!category)
                 throw new error_1.NotFoundError("Category not found");
         }
-        const enrichedMaterials = materials
-            ? await this.addNameToMaterials(materials)
-            : undefined;
+        // On an edit, a self-written item keeps the name and Goins it was saved with.
+        // Values sent by the caller are ignored.
+        let enrichedMaterials;
+        if (materials) {
+            const current = await prismaClient_1.default.project.findUnique({ where: { id }, select: { materials: true } });
+            const own = new Map((current?.materials || []).filter((m) => m.customGoins).map((m) => [m.productId, m]));
+            const named = await this.addNameToMaterials(materials.map((m) => ({ productId: m.productId, quantity: m.quantity })));
+            enrichedMaterials = named.map((m) => {
+                const kept = own.get(m.productId);
+                return kept
+                    ? { ...m, name: kept.name, customGoins: kept.customGoins, quantity: Math.min(10, m.quantity) }
+                    : m;
+            });
+        }
         // BUGFIX (Sept 2026): this used to filter only by `id` — ANY
         // authenticated user could edit ANY other user's project by guessing
         // its id. `userId` is now part of the where clause too, so a mismatch
@@ -201,7 +212,8 @@ class ProjectService {
         return materials.map((material) => ({
             productId: material.productId, // field name kept for schema compatibility
             quantity: material.quantity,
-            name: nameMap.get(material.productId),
+            name: material.customGoins ? material.name : nameMap.get(material.productId),
+            ...(material.customGoins ? { customGoins: material.customGoins } : {}),
         }));
     }
     async deleteById(projectId) {

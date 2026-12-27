@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getInspirationStats = exports.searchCollaborators = exports.findCollaborator = exports.deleteProjectByID = exports.getPublishedVideoFeed = exports.getAllProjects = exports.getAllProjectsForUser = exports.getProjectById = exports.adminUpdateProject = exports.updateProject = exports.requestUploadUrl = exports.createProject = void 0;
+const projectMaterials_1 = require("../../utils/projectMaterials");
 const sketchStore_1 = require("../../services/sketchStore");
 const fs_1 = __importDefault(require("fs"));
 const prismaClient_1 = __importDefault(require("../../utils/prismaClient"));
@@ -190,6 +191,9 @@ const createProjectInner = async (req, res) => {
         logger_1.default.error(error);
         return res.status(400).json({ error: "Invalid materials format" });
     }
+    // The app sends productId; the lines below used to read m.id, so nothing was
+    // ever charged. normalizeMaterials accepts both and handles self-written items.
+    parsedMaterials = (0, projectMaterials_1.normalizeMaterials)(parsedMaterials);
     // ── Video arrives via Firebase Storage now, not the request body ─────
     // Cloud Run enforces a hard, non-configurable 32MB limit on incoming
     // request bodies — real videos routinely exceed that (confirmed via a
@@ -246,7 +250,7 @@ const createProjectInner = async (req, res) => {
     let materialLines = [];
     if (parsedMaterials.length > 0) {
         try {
-            const materialIds = parsedMaterials.map((m) => m.id);
+            const materialIds = parsedMaterials.map((m) => m.productId);
             const materialRecords = await prismaClient_1.default.material.findMany({
                 where: { id: { in: materialIds } },
                 select: { id: true, name: true },
@@ -254,7 +258,7 @@ const createProjectInner = async (req, res) => {
             const nameMap = new Map(materialRecords.map((m) => [m.id, m.name]));
             const lines = parsedMaterials
                 .map((m) => {
-                const name = nameMap.get(m.id);
+                const name = m.name || nameMap.get(m.productId);
                 if (!name)
                     return null; // skip anything we can't resolve a name for
                 return `• ${name}${m.quantity > 1 ? ` x${m.quantity}` : ""}`;
@@ -361,13 +365,13 @@ const createProjectInner = async (req, res) => {
         // negative (debt) until they earn it back."
         if (parsedMaterials.length > 0) {
             try {
-                const materialIds = parsedMaterials.map((m) => m.id);
+                const materialIds = parsedMaterials.map((m) => m.productId);
                 const materialRecords = await prismaClient_1.default.material.findMany({
                     where: { id: { in: materialIds } },
                     select: { id: true, goinsPrice: true },
                 });
                 const priceMap = new Map(materialRecords.map((m) => [m.id, m.goinsPrice]));
-                const totalCost = parsedMaterials.reduce((sum, m) => sum + (priceMap.get(m.id) ?? 0) * m.quantity, 0);
+                const totalCost = parsedMaterials.reduce((sum, m) => sum + Number(m.customGoins ?? priceMap.get(m.productId) ?? 0) * m.quantity, 0);
                 if (totalCost > 0) {
                     // Remember what was spent so the project page can show it (Oct 2026).
                     await prismaClient_1.default.project
@@ -934,7 +938,7 @@ const getProjectById = async (req, res) => {
                         select: { id: true, goinsPrice: true },
                     });
                     const price = new Map(recs.map((r) => [String(r.id), Number(r.goinsPrice) || 0]));
-                    goinsSpent = mats.reduce((s, m) => s + (price.get(String(m.productId)) || 0) * (Number(m.quantity) || 0), 0);
+                    goinsSpent = mats.reduce((s, m) => s + (m.customGoins ?? price.get(String(m.productId)) ?? 0) * (Number(m.quantity) || 0), 0);
                 }
                 else {
                     goinsSpent = 0;

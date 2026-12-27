@@ -22,6 +22,7 @@ interface ProjectUser { id: string; name: string; email: string }
 interface ProjectCategory { id: string; name: string }
 interface PendingProject {
   id: string; title: string; description: string; status: string
+  materials?: { name?: string | null; quantity: number; customGoins?: number | null }[]
   thumbnail: string; video: { url: string; uploadedAt?: string }
   user: ProjectUser; category: ProjectCategory | null; createdAt: string
   aiVerdict?: 'APPROVE' | 'REJECT' | 'UNSURE' | null
@@ -341,6 +342,11 @@ function ApprovalsTab() {
                   <td className="px-5 py-4">
                     <p className="font-medium text-gray-900 text-sm">{p.title}</p>
                     <p className="text-xs text-gray-400 line-clamp-1">{p.description}</p>
+                    {p.materials?.some(m => m.customGoins) && (
+                      <p className="text-xs text-amber-600">
+                        Child-written materials: {p.materials.filter(m => m.customGoins).map(m => `${m.name} ×${m.quantity} @ ${m.customGoins}`).join(', ')}
+                      </p>
+                    )}
                     {/* On a phone the Video column is hidden, so the Watch link lives here too. */}
                     <div className="md:hidden mt-2">
                       {p.video?.url ? (

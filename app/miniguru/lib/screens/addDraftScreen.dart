@@ -417,7 +417,8 @@ class _AddDraftScreenState extends State<AddDraftScreen>
         draft.materials.forEach((id, qty) {
           try {
             picked.add(PickedMaterial(
-                item: all.firstWhere((m) => m.id == id), quantity: qty));
+                item: MaterialItem.fromCustomId(id) ?? all.firstWhere((m) => m.id == id),
+                quantity: qty));
           } catch (_) {}
         });
         if (mounted) setState(() => _pickedMaterials = picked);

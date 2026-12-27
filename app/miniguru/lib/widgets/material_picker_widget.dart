@@ -109,7 +109,11 @@ class _MaterialPickerSheetState extends State<MaterialPickerSheet> {
     final mats = await _repo.getMaterials();
     setState(() {
       _categories   = cats;
-      _allMaterials = mats;
+      // Self-written items are not in the catalogue, so keep them alongside it.
+      _allMaterials = [
+        ...mats,
+        ...widget.existingPicked.map((p) => p.item).where((i) => i.isCustom),
+      ];
       _filtered     = _collapseVariants(mats);
       _loading      = false;
     });
@@ -145,6 +149,7 @@ class _MaterialPickerSheetState extends State<MaterialPickerSheet> {
   void _applyFilter() {
     setState(() {
       _filtered = _collapseVariants(_allMaterials.where((m) {
+        if (m.isCustom) return false;
         final gc = _groupCats;
         final matchCat    = _activeGroupId.isNotEmpty
             ? gc.contains(m.categoryName)
@@ -322,7 +327,7 @@ class _MaterialPickerSheetState extends State<MaterialPickerSheet> {
           _buildGroupRow(),
           _buildCategoryRow(),
           Expanded(child: _loading ? _buildLoader() : _buildMaterialGrid()),
-          _buildSuggestLink(),
+          _buildOwnMaterials(),
           _buildConfirmBar(),
         ],
       ),
@@ -388,116 +393,147 @@ class _MaterialPickerSheetState extends State<MaterialPickerSheet> {
     );
   }
 
-  // ─── Suggest a material not in this list ──────────────────────────────
-  Widget _buildSuggestLink() {
+  // ─── Write your own material (not in the list) ────────────────────────
+  Widget _buildOwnMaterials() {
+    final own = _pickedList.where((p) => p.item.isCustom).toList();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: TextButton.icon(
-        onPressed: _showSuggestMaterialDialog,
-        icon: const Icon(Icons.add_circle_outline, size: 16, color: _blue),
-        label: Text("Can't find it? Suggest a material",
-            style: GoogleFonts.nunito(
-                fontSize: 12, fontWeight: FontWeight.w700, color: _blue)),
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (own.isNotEmpty)
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (final p in own)
+              InputChip(
+                label: Text('✏️ ${p.item.name} ×${p.quantity} · 🪙 ${p.totalGoins}',
+                    style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: _ink)),
+                backgroundColor: Colors.white,
+                onDeleted: () => setState(() => _quantities.remove(p.item.id)),
+              ),
+          ]),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _loading ? null : _showOwnMaterialDialog,
+            icon: const Icon(Icons.edit, size: 16, color: _blue),
+            label: Text("Can't find it? Write your own",
+                style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w800, color: _blue)),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: _blue),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
         ),
-      ),
+      ]),
     );
   }
 
-  Future<void> _showSuggestMaterialDialog() async {
-    final nameCtrl = TextEditingController();
-    final rateCtrl = TextEditingController();
-    bool sending = false;
+  Future<void> _showOwnMaterialDialog() async {
+    if (_pickedList.where((p) => p.item.isCustom).length >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('You can write up to 5 of your own materials.')));
+      return;
+    }
+    var name = '';
+    var goins = 10;
+    var qty = 1;
+    var suggest = false;
     String? error;
 
-    await showDialog(
+    final ok = await showDialog<bool>(
       context: context,
       builder: (dlgCtx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('Suggest a Material',
+          title: Text('Write your own material',
               style: GoogleFonts.nunito(fontWeight: FontWeight.w900, fontSize: 16)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text("What material couldn't you find?",
-                  style: GoogleFonts.nunito(fontSize: 12, color: _muted)),
-              const SizedBox(height: 10),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Material name',
-                  hintText: 'e.g. Copper foil tape',
-                  border: OutlineInputBorder(),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  maxLength: 40,
+                  onChanged: (v) => name = v,
+                  decoration: const InputDecoration(
+                    labelText: 'Material name',
+                    hintText: 'e.g. Old bicycle tube',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: rateCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Suggested Goins rate (optional)',
-                  hintText: 'e.g. 10',
-                  border: OutlineInputBorder(),
+                Text('Value of one: 🪙 $goins Goins',
+                    style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w800, color: _ink)),
+                Slider(
+                  value: goins.toDouble(),
+                  min: 10,
+                  max: 50,
+                  divisions: 40,
+                  label: '$goins',
+                  activeColor: _blue,
+                  onChanged: (v) => setDlg(() => goins = v.round()),
                 ),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 8),
-                Text(error!, style: GoogleFonts.nunito(color: _red, fontSize: 12)),
+                Row(children: [
+                  Text('How many?',
+                      style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: _ink)),
+                  const Spacer(),
+                  _qtyButton(Icons.remove, () => setDlg(() { if (qty > 1) qty--; }), enabled: qty > 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('$qty', style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.bold)),
+                  ),
+                  _qtyButton(Icons.add, () => setDlg(() { if (qty < 10) qty++; }), enabled: qty < 10),
+                ]),
+                CheckboxListTile(
+                  value: suggest,
+                  onChanged: (v) => setDlg(() => suggest = v == true),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: _blue,
+                  title: Text('Also suggest it to MiniGuru',
+                      style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: _ink)),
+                ),
+                if (error != null)
+                  Text(error!, style: GoogleFonts.nunito(color: _red, fontSize: 12)),
               ],
-            ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: sending ? null : () => Navigator.of(dlgCtx).pop(),
+              onPressed: () => Navigator.of(dlgCtx).pop(false),
               child: Text('Cancel', style: GoogleFonts.nunito()),
             ),
             ElevatedButton(
-              onPressed: sending
-                  ? null
-                  : () async {
-                      final name = nameCtrl.text.trim();
-                      if (name.length < 3) {
-                        setDlg(() => error = 'Please enter at least 3 characters');
-                        return;
-                      }
-                      setDlg(() { sending = true; error = null; });
-                      try {
-                        final ok = await MiniguruApi().suggestMaterial(
-                          suggestion: name,
-                          category: 'custom_material_request',
-                          requestedGoinsPrice: int.tryParse(rateCtrl.text.trim()),
-                          projectContext: widget.projectContext,
-                        );
-                        if (dlgCtx.mounted) Navigator.of(dlgCtx).pop();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(ok
-                                ? "Thanks! We'll take a look and may add it soon."
-                                : 'Could not send your suggestion — try again later.'),
-                            backgroundColor: ok ? _green : _red,
-                          ));
-                        }
-                      } catch (_) {
-                        setDlg(() { sending = false; error = 'Something went wrong — try again.'; });
-                      }
-                    },
+              onPressed: () {
+                if (name.trim().length < 3) {
+                  setDlg(() => error = 'Please enter at least 3 characters');
+                  return;
+                }
+                Navigator.of(dlgCtx).pop(true);
+              },
               style: ElevatedButton.styleFrom(backgroundColor: _blue),
-              child: sending
-                  ? const SizedBox(width: 16, height: 16,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : Text('Send', style: GoogleFonts.nunito(color: Colors.white, fontWeight: FontWeight.w700)),
+              child: Text('Add', style: GoogleFonts.nunito(color: Colors.white, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
       ),
     );
-    nameCtrl.dispose();
-    rateCtrl.dispose();
+    if (ok != true || !mounted) return;
+
+    final item = MaterialItem.custom(name.trim(), goins);
+    setState(() {
+      _allMaterials = [..._allMaterials.where((m) => m.id != item.id), item];
+      _quantities[item.id] = qty;
+    });
+    if (suggest) {
+      // The material is added even if the suggestion cannot be sent.
+      try {
+        await MiniguruApi().suggestMaterial(
+          suggestion: name.trim(),
+          category: 'custom_material_request',
+          requestedGoinsPrice: goins,
+          projectContext: widget.projectContext,
+        );
+      } catch (_) {}
+    }
   }
 
   // ─── Shortfall banner — informational only (Aug 2026) ────────

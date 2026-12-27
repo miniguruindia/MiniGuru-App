@@ -184,7 +184,7 @@ export async function publishAndAwardProject(id: string) {
     });
     const priceMap = new Map(materialRecords.map(m => [m.id, m.goinsPrice]));
     for (const mat of mats) {
-      const rate = priceMap.get(mat.productId) ?? 0;
+      const rate = (mat as any).customGoins ?? priceMap.get(mat.productId) ?? 0;
       materialGoins += rate * mat.quantity;
     }
   }
